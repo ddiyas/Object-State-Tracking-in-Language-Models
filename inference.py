@@ -1,175 +1,201 @@
-import os
-os.environ["TORCHDYNAMO_DISABLE"] = "1"
-
-import sys
+import argparse
 import json
-import torch
-from transformers import AutoTokenizer, AutoModelForCausalLM
+import os
+import re
+import sys
+import time
 
-try:
-    import torch._dynamo
-    torch._dynamo.disable()
-except Exception:
-    pass
+import torch
+from transformer_lens.model_bridge import TransformerBridge
 
 MODEL_CONFIGS = {
     "gemma2b": "google/gemma-2-2b-it",
     "gemma9b": "google/gemma-2-9b-it",
-    "gemma27b": "google/gemma-2-27b-it",
     "llama3b": "meta-llama/Llama-3.2-3B-Instruct",
     "llama8b": "meta-llama/Llama-3.1-8B-Instruct",
-    "llama70b": "meta-llama/Llama-3.1-70B-Instruct",
     "qwen3b": "Qwen/Qwen2.5-3B-Instruct",
     "qwen7b": "Qwen/Qwen2.5-7B-Instruct",
     "qwen14b": "Qwen/Qwen2.5-14B-Instruct",
-    "qwen32b": "Qwen/Qwen2.5-32B-Instruct",
     "phi4": "microsoft/Phi-4-mini-instruct",
     "mistral7b": "mistralai/Mistral-7B-Instruct-v0.3",
 }
 
 VALID_LOCATIONS = ["shelf", "table", "bed", "floor", "desk", "counter"]
+INSTRUCTION = "\nAnswer with only the location word, nothing else."
+
+
+def parse_location(text):
+    """First valid location word in the generated text, else None."""
+    for word in re.findall(r"[a-z]+", text.lower()):
+        if word in VALID_LOCATIONS:
+            return word
+    return None
+
+
+def location_token_ids(tokenizer):
+    """For each location word, the single-token variants (bare / capitalized / leading space)."""
+    ids = {}
+    for loc in VALID_LOCATIONS:
+        found = set()
+        for v in [loc, loc.capitalize(), " " + loc, " " + loc.capitalize()]:
+            toks = tokenizer.encode(v, add_special_tokens=False)
+            if len(toks) == 1:
+                found.add(toks[0])
+        if not found:
+            raise RuntimeError(f"No single-token variant found for '{loc}'")
+        ids[loc] = sorted(found)
+    return ids
+
+
+def build_prompt_ids(model, item, device):
+    messages = [{"role": "user", "content": item["story"] + INSTRUCTION}]
+    enc = model.tokenizer.apply_chat_template(
+        messages, tokenize=True, return_tensors="pt", add_generation_prompt=True
+    )
+    # newer transformers versions return a BatchEncoding instead of a tensor
+    if not torch.is_tensor(enc):
+        enc = enc["input_ids"]
+    return enc.to(device)
+
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 inference.py <model_size>")
-        print(f"Options: {', '.join(MODEL_CONFIGS.keys())}")
-        sys.exit(1)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("model_size", choices=list(MODEL_CONFIGS.keys()))
+    parser.add_argument("--dataset", default="dataset.json")
+    parser.add_argument("--out_dir", default=".")
+    parser.add_argument("--limit", type=int, default=None, help="only run the first N stories (smoke test)")
+    args = parser.parse_args()
 
-    model_size = sys.argv[1]
-    if model_size not in MODEL_CONFIGS:
-        print(f"Unknown model: {model_size}")
-        print(f"Available: {list(MODEL_CONFIGS.keys())}")
-        sys.exit(1)
-
-    model_name = MODEL_CONFIGS[model_size]
-    results_file = f"results_{model_size}.json"
-    activations_file = f"activations_{model_size}.pt"
-    dataset_file = "dataset.json"
+    model_name = MODEL_CONFIGS[args.model_size]
+    os.makedirs(args.out_dir, exist_ok=True)
+    tag = args.model_size + (f"_limit{args.limit}" if args.limit else "")
+    results_file = os.path.join(args.out_dir, f"results_{tag}.json")
+    activations_file = os.path.join(args.out_dir, f"activations_{tag}.pt")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"Loading model: {model_name}")
-    print(f"Using device: {device}")
+    print(f"Loading {model_name} on {device}", flush=True)
+    model = TransformerBridge.boot_transformers(model_name, device=device, dtype=torch.bfloat16)
+    n_layers = model.cfg.n_layers
+    print(f"Model loaded. n_layers={n_layers}", flush=True)
 
-    tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    model = AutoModelForCausalLM.from_pretrained(
-        model_name,
-        torch_dtype=torch.float16,
-        device_map="auto",
-        output_hidden_states=True,
-        attn_implementation="eager",
-    )
-    model.eval()
-    model.config.pad_token_id = tokenizer.pad_token_id
-
-    print("Model loaded.")
-
-    with open(dataset_file, "r") as f:
+    with open(args.dataset) as f:
         dataset = json.load(f)
+    if args.limit:
+        dataset = dataset[: args.limit]
 
-    results = []
-    all_activations = {}  # story_id -> [num_layers, hidden_size] CPU tensor
+    loc_ids = location_token_ids(model.tokenizer)
+    for loc, ids in loc_ids.items():
+        print(f"  {loc}: {[(i, model.tokenizer.decode([i])) for i in ids]}")
+    loc_id_tensors = {loc: torch.tensor(ids, device=device) for loc, ids in loc_ids.items()}
 
-    for item in dataset:
-        story_id = item["id"]
+    def cache_filter(name):
+        return name.endswith("resid_post")
+
+    results, acts, ids_in_order = [], [], []
+    t0 = time.time()
+
+    for k, item in enumerate(dataset):
         correct_answer = item["answer"]
-
-        messages = [{
-            "role": "user",
-            "content": item["story"] + "\nAnswer with only the location word, nothing else."
-        }]
-
-        prompt_ids = tokenizer.apply_chat_template(
-            messages,
-            tokenize=True,
-            return_tensors="pt",
-            add_generation_prompt=True,
-        ).to(device)
-
-        # Some tokenizers return a BatchEncoding; normalize to tensor
-        if hasattr(prompt_ids, "input_ids"):
-            prompt_ids = prompt_ids.input_ids
+        prompt_ids = build_prompt_ids(model, item, device)
+        prompt_len = prompt_ids.shape[1]
 
         with torch.inference_mode():
-            outputs = model(input_ids=prompt_ids, output_hidden_states=True)
+            output_ids = model.generate(prompt_ids, max_new_tokens=20, temperature=0.0, prepend_bos=False)
+            out, cache = model.run_with_cache(prompt_ids, names_filter=cache_filter)
 
-            output_ids = model.generate(
-                input_ids=prompt_ids,
-                max_new_tokens=20,
-                do_sample=False,
-                pad_token_id=tokenizer.pad_token_id,
-                eos_token_id=tokenizer.eos_token_id,
-                use_cache=True,
-            )
+            logits = out.logits if hasattr(out, "logits") else out
+            last_logprobs = torch.log_softmax(logits[0, -1].float(), dim=-1)
+            loc_logprobs = [
+                torch.logsumexp(last_logprobs[loc_id_tensors[loc]], dim=0).item() for loc in VALID_LOCATIONS
+            ]
+            cache_top1 = int(last_logprobs.argmax().item())
+            top1_prob = float(last_logprobs.max().exp().item())
 
-        generated = tokenizer.decode(
-            output_ids[0, prompt_ids.shape[1]:],
-            skip_special_tokens=True,
-        ).strip()
+            layer_acts = torch.stack(
+                [cache["resid_post", l][0, -1, :] for l in range(n_layers)]
+            ).cpu()
 
-        predicted = None
-        cleaned = generated.lower().replace("*", "").replace(".", "").replace(",", "")
-        for word in cleaned.split():
-            if word in VALID_LOCATIONS:
-                predicted = word
-                break
+        generated_ids = output_ids[0, prompt_len:]
+        generated = model.tokenizer.decode(generated_ids, skip_special_tokens=True).strip()
+        first_gen_token = int(generated_ids[0].item()) if len(generated_ids) > 0 else None
 
-        is_correct = (predicted == correct_answer)
+        predicted = parse_location(generated)          # None if no valid location word
+        logit_pred = VALID_LOCATIONS[max(range(6), key=lambda i: loc_logprobs[i])]
 
-        print(
-            f"[{story_id}] type={item['type']} transfers={item['num_transfers']} | "
-            f"correct={correct_answer} predicted={predicted} ({'✓' if is_correct else '✗'}) | "
-            f"generated: {generated[:80]}"
-        )
-
-        # activations for last prompt token, all layers (skip embedding state at idx 0)
-        hidden_states = outputs.hidden_states  # tuple: (emb, layer1, ..., layerN)
-        layer_activations = torch.stack([h[0, -1, :] for h in hidden_states[1:]]).cpu()
-        all_activations[story_id] = layer_activations
-
-        results.append({
-            "id": story_id,
-            "type": item["type"],
-            "num_transfers": item["num_transfers"],
-            "num_location_distractors": item["num_location_distractors"],
-            "num_random_distractors": item["num_random_distractors"],
-            "object": item["object"],
-            "correct_answer": correct_answer,
+        record = dict(item)  # copies story, answer, split, trajectory, template ids, ...
+        record.update({
             "predicted": predicted,
+            "parse_failed": predicted is None,
+            "is_correct": predicted == correct_answer,          # same definition as the paper
             "generated_text": generated,
-            "is_correct": is_correct,
-            "prompt": tokenizer.decode(prompt_ids[0], skip_special_tokens=False),
+            "logit_pred": logit_pred,
+            "logit_correct": logit_pred == correct_answer,
+            "loc_logprobs": dict(zip(VALID_LOCATIONS, loc_logprobs)),
+            "top1_token_id": cache_top1,
+            "top1_token": model.tokenizer.decode([cache_top1]),
+            "top1_prob": top1_prob,
+            "gen_first_token_matches_cache": first_gen_token == cache_top1,
+            "n_prompt_tokens": prompt_len,
+            "final_prompt_token": model.tokenizer.decode(prompt_ids[0, -1:]),
+            "prompt": model.tokenizer.decode(prompt_ids[0], skip_special_tokens=False),
         })
+        results.append(record)
+        acts.append(layer_acts)
+        ids_in_order.append(item["id"])
+
+        if k % 25 == 0:
+            rate = (k + 1) / (time.time() - t0)
+            print(f"[{k}/{len(dataset)}] id={item['id']} type={item['type']} transfers={item['num_transfers']} "
+                  f"correct={correct_answer} predicted={predicted} logit_pred={logit_pred} "
+                  f"({rate:.2f} stories/s) | generated: {generated[:60]!r}", flush=True)
 
     with open(results_file, "w") as f:
         json.dump(results, f, indent=2)
-    print(f"\nBehavioral results saved to {results_file}")
+    print(f"Behavioral results saved to {results_file}")
 
-    torch.save(all_activations, activations_file)
+    torch.save(
+        {
+            "ids": ids_in_order,
+            "acts": torch.stack(acts),   # [num_stories, n_layers, d_model], bfloat16
+            "model": model_name,
+            "hook": "resid_post",
+            "position": "last prompt token (position that predicts the first answer token)",
+        },
+        activations_file,
+    )
     print(f"Activations saved to {activations_file}")
 
+    # ----------------------------- summary -----------------------------------
     total = len(results)
-    correct = sum(1 for r in results if r["is_correct"])
-    no_prediction = sum(1 for r in results if r["predicted"] is None)
+    if total == 0:
+        return
 
-    print(f"\n── Summary for {model_name} ──")
+    def acc(rs, key="is_correct"):
+        return 100 * sum(r[key] for r in rs) / len(rs) if rs else float("nan")
+
+    print(f"\n---- Summary for {model_name} ----")
     print(f"Total stories: {total}")
-    print(f"Correct: {correct} ({100*correct/total:.1f}%)")
-    print(f"No valid location predicted: {no_prediction} ({100*no_prediction/total:.1f}%)")
+    print(f"Correct (generation): {acc(results):.1f}%   Correct (logit-restricted): {acc(results, 'logit_correct'):.1f}%")
+    print(f"Unparseable outputs: {sum(r['parse_failed'] for r in results)} "
+          f"({100 * sum(r['parse_failed'] for r in results) / total:.1f}%)")
+    mism = sum(not r["gen_first_token_matches_cache"] for r in results)
+    print(f"Generation first token != cached-pass argmax: {mism} stories "
+          f"({'OK' if mism == 0 else 'CHECK: cached pass may not match generation context / not greedy'})")
 
-    for t in ["distractor", "red_herring", "reversal", "control"]:
-        subset = [r for r in results if r["type"] == t]
-        if subset:
-            acc = sum(1 for r in subset if r["is_correct"]) / len(subset)
-            print(f"  {t}: {acc*100:.1f}% ({len(subset)} stories)")
+    for t in ["distractor", "red_herring", "control"]:
+        sub = [r for r in results if r["type"] == t]
+        if sub:
+            print(f"  {t}: {acc(sub):.1f}% ({len(sub)})")
+    for sp in ["train", "val", "test"]:
+        sub = [r for r in results if r.get("split") == sp]
+        if sub:
+            print(f"  split={sp}: {acc(sub):.1f}% ({len(sub)}), failures (parseable wrong): "
+                  f"{sum((not r['is_correct']) and (not r['parse_failed']) for r in sub)}")
+    print("Accuracy by num_transfers:")
+    for n in sorted({r["num_transfers"] for r in results}):
+        sub = [r for r in results if r["num_transfers"] == n]
+        print(f"  {n} transfers: {acc(sub):.1f}% ({len(sub)})")
 
-    print("\nAccuracy by num_transfers:")
-    for n in sorted(set(r["num_transfers"] for r in results)):
-        subset = [r for r in results if r["num_transfers"] == n]
-        acc = sum(1 for r in subset if r["is_correct"]) / len(subset)
-        print(f"  {n} transfers: {acc*100:.1f}% ({len(subset)} stories)")
 
 if __name__ == "__main__":
     main()

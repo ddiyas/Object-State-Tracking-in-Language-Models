@@ -1,350 +1,334 @@
-import os
-
-os.environ["JOBLIB_TEMP_FOLDER"] = "/tmp"
-
+import argparse
 import json
+import os
+import re
 import time
-import torch
-import numpy as np
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
+import warnings
 from collections import Counter
 
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import LabelEncoder, StandardScaler
+import numpy as np
+from scipy import stats
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import (
-    RepeatedStratifiedKFold,
-    StratifiedShuffleSplit,
-    cross_validate,
-)
-import argparse
+from sklearn.metrics import balanced_accuracy_score
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
-parser = argparse.ArgumentParser()
-parser.add_argument(
-    "--model_size",
-    type=str,
-    required=True,
-    choices=[
-        "gemma2b",
-        "gemma9b",
-        "llama3b",
-        "phi4",
-        "qwen3b",
-        "llama8b",
-        "mistral7b",
-        "qwen7b",
-        "qwen14b",
-    ],
-)
-parser.add_argument(
-    "--cv_folds", type=int, default=5, help="Number of CV folds when feasible."
-)
-parser.add_argument(
-    "--cv_repeats", type=int, default=3, help="Repeats for RepeatedStratifiedKFold."
-)
-parser.add_argument(
-    "--shuffle_splits",
-    type=int,
-    default=10,
-    help="Splits for StratifiedShuffleSplit fallback.",
-)
-parser.add_argument(
-    "--test_size",
-    type=float,
-    default=0.2,
-    help="Test size for StratifiedShuffleSplit fallback.",
-)
-parser.add_argument(
-    "--permute_n",
-    type=int,
-    default=0,
-    help="Number of label permutations per layer (0 disables).",
-)
-parser.add_argument(
-    "--seed", type=int, default=42, help="Random seed for CV + permutation."
-)
-args = parser.parse_args()
+warnings.filterwarnings("ignore")
 
-MODEL_SIZE = args.model_size
-
-RESULTS_FILE = f"results_{MODEL_SIZE}.json"
-ACTIVATIONS_FILE = f"activations_{MODEL_SIZE}.pt"
-OUTPUT_PLOT = f"probe_accuracy_{MODEL_SIZE}.png"
-
-VALID_LOCATIONS = ["shelf", "table", "bed", "floor", "desk", "counter"]
-
-print(f"Loading results and activations for {MODEL_SIZE}")
-
-with open(RESULTS_FILE) as f:
-    results = json.load(f)
-
-activations = torch.load(ACTIVATIONS_FILE, weights_only=True)
-
-first_id = list(activations.keys())[0]
-num_layers = activations[first_id].shape[0]
-print(f"Number of layers: {num_layers}")
-
-le = LabelEncoder()
-le.fit(VALID_LOCATIONS)
+LOCS = ["shelf", "table", "bed", "floor", "desk", "counter"]
+LOC2I = {l: i for i, l in enumerate(LOCS)}
+CHANCE = 1 / len(LOCS)
 
 
-def label_hist(labels):
-    c = Counter(labels)
-    return {k: c.get(k, 0) for k in VALID_LOCATIONS}
-
-
-def min_class_count(y_int):
-    bc = np.bincount(y_int, minlength=len(VALID_LOCATIONS))
-    return int(bc.min()), bc
-
-
-def make_probe():
-    return Pipeline(
-        steps=[
-            ("scaler", StandardScaler()),
-            (
-                "clf",
-                LogisticRegression(
-                    C=0.1,
-                    solver="lbfgs",
-                    max_iter=5000,
-                    class_weight="balanced",
-                ),
-            ),
-        ]
-    )
-
-
-def choose_cv(y_int, k_folds, seed):
-    mcc, _ = min_class_count(y_int)
-    if mcc >= k_folds:
-        return (
-            RepeatedStratifiedKFold(
-                n_splits=k_folds, n_repeats=args.cv_repeats, random_state=seed
-            ),
-            f"RepeatedStratifiedKFold({k_folds}x{args.cv_repeats})",
-        )
-    return (
-        StratifiedShuffleSplit(
-            n_splits=args.shuffle_splits, test_size=args.test_size, random_state=seed
-        ),
-        f"StratifiedShuffleSplit(n={args.shuffle_splits}, test={args.test_size})",
-    )
-
-
-def eval_probe_both(X, y_int, seed, k_folds):
-    """Single cross_validate call returning accuracy + balanced_accuracy."""
-    if len(X) == 0:
-        return None, None, None, None, None
-    cv, cv_name = choose_cv(y_int, k_folds=k_folds, seed=seed)
-    probe = make_probe()
-    res = cross_validate(
-        probe,
-        X,
-        y_int,
-        cv=cv,
-        scoring=["accuracy", "balanced_accuracy"],
-    )
-    return (
-        float(res["test_accuracy"].mean()),
-        float(res["test_accuracy"].std()),
-        float(res["test_balanced_accuracy"].mean()),
-        float(res["test_balanced_accuracy"].std()),
-        cv_name,
-    )
-
-
-def permutation_baseline(X, y_int, seed, k_folds, n_perm):
-    if n_perm <= 0:
+# ----------------------------- small utilities -------------------------------
+def wilson(k, n, z=1.96):
+    if n == 0:
         return None, None
-    rng = np.random.default_rng(seed)
-    perm_scores = []
-    for i in range(n_perm):
-        y_perm = rng.permutation(y_int)
-        _, _, m_bal, _, _ = eval_probe_both(
-            X, y_perm, seed=seed + 1000 + i, k_folds=k_folds
-        )
-        if m_bal is not None:
-            perm_scores.append(m_bal)
-    if not perm_scores:
-        return None, None
-    return float(np.mean(perm_scores)), float(np.std(perm_scores))
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return float(max(0.0, centre - half)), float(min(1.0, centre + half))
 
 
-# ------------------------------------------------------------
-# Align results with activations
-# ------------------------------------------------------------
-usable = []
-skipped_no_pred = skipped_no_act = skipped_bad_label = 0
+def acc_ci(correct):
+    n = int(len(correct))
+    k = int(np.sum(correct))
+    lo, hi = wilson(k, n)
+    return {"n": n, "k": k, "acc": (k / n if n else None), "lo": lo, "hi": hi}
 
-for r in results:
-    if r.get("predicted", None) is None:
-        skipped_no_pred += 1
-        continue
-    sid = r["id"]
-    if sid not in activations:
-        skipped_no_act += 1
-        continue
-    if r.get("correct_answer", None) not in VALID_LOCATIONS:
-        skipped_bad_label += 1
-        continue
-    usable.append(r)
 
-print(f"Total results: {len(results)}")
-print(f"Usable: {len(usable)}")
-print(
-    f"Skipped: no_pred={skipped_no_pred}, no_activation={skipped_no_act}, bad_label={skipped_bad_label}"
-)
-
-correct = [r for r in usable if r["is_correct"]]
-incorrect = [r for r in usable if not r["is_correct"]]
-print(f"Correct: {len(correct)} | Incorrect: {len(incorrect)}")
-
-all_labels = [r["correct_answer"] for r in usable]
-inc_labels = [r["correct_answer"] for r in incorrect]
-print("\nLabel histogram (ALL usable):", label_hist(all_labels))
-print("Label histogram (INCORRECT only):", label_hist(inc_labels))
-
-model_accuracy = sum(1 for r in usable if r["is_correct"]) / max(1, len(usable))
-chance_bal_acc = 1 / len(VALID_LOCATIONS)
-
-print(f"\nRandom chance (balanced acc): {chance_bal_acc*100:.1f}%")
-print(f"Model output accuracy (usable set): {model_accuracy*100:.1f}%")
-
-# ------------------------------------------------------------
-# Probe each layer
-# ------------------------------------------------------------
-print("\nTraining probes per layer...")
-
-all_acc_mean, all_acc_std = [], []
-all_bal_mean, all_bal_std = [], []
-inc_acc_mean, inc_acc_std = [], []
-inc_bal_mean, inc_bal_std = [], []
-all_perm_bal_mean, all_perm_bal_std = [], []
-inc_perm_bal_mean, inc_perm_bal_std = [], []
-
-cv_used_all = cv_used_inc = None
-
-for layer_idx in range(num_layers):
-    t0 = time.time()
-
-    # --- ALL usable ---
-    X_all = np.stack(
-        [activations[r["id"]][layer_idx].float().numpy() for r in usable], axis=0
+def make_probe(C, max_iter):
+    return make_pipeline(
+        StandardScaler(),
+        LogisticRegression(C=C, max_iter=max_iter, tol=1e-3, class_weight="balanced"),
     )
-    y_all = le.transform([r["correct_answer"] for r in usable])
 
-    m_acc, s_acc, m_bal, s_bal, cv_name_all = eval_probe_both(
-        X_all, y_all, seed=args.seed + layer_idx, k_folds=args.cv_folds
-    )
-    all_acc_mean.append(m_acc)
-    all_acc_std.append(s_acc)
-    all_bal_mean.append(m_bal)
-    all_bal_std.append(s_bal)
-    cv_used_all = cv_used_all or cv_name_all
 
-    p_m, p_s = permutation_baseline(
-        X_all,
-        y_all,
-        seed=args.seed + 20_000 + layer_idx,
-        k_folds=args.cv_folds,
-        n_perm=args.permute_n,
-    )
-    all_perm_bal_mean.append(p_m)
-    all_perm_bal_std.append(p_s)
+def layer_matrix(acts, l):
+    a = acts[:, l, :]
+    return a.float().numpy() if hasattr(a, "float") else np.asarray(a, dtype=np.float32)
 
-    # --- INCORRECT only ---
-    if len(incorrect) > 0:
-        X_inc = np.stack(
-            [activations[r["id"]][layer_idx].float().numpy() for r in incorrect], axis=0
-        )
-        y_inc = le.transform([r["correct_answer"] for r in incorrect])
 
-        if len(np.unique(y_inc)) >= 2:
-            m_acc_i, s_acc_i, m_bal_i, s_bal_i, cv_name_inc = eval_probe_both(
-                X_inc, y_inc, seed=args.seed + 30_000 + layer_idx, k_folds=args.cv_folds
-            )
-            inc_acc_mean.append(m_acc_i)
-            inc_acc_std.append(s_acc_i)
-            inc_bal_mean.append(m_bal_i)
-            inc_bal_std.append(s_bal_i)
-            cv_used_inc = cv_used_inc or cv_name_inc
+def load_inputs(model, results_dir):
+    import torch
 
-            p_mi, p_si = permutation_baseline(
-                X_inc,
-                y_inc,
-                seed=args.seed + 50_000 + layer_idx,
-                k_folds=args.cv_folds,
-                n_perm=args.permute_n,
-            )
-            inc_perm_bal_mean.append(p_mi)
-            inc_perm_bal_std.append(p_si)
-        else:
-            inc_acc_mean.append(None)
-            inc_acc_std.append(None)
-            inc_bal_mean.append(None)
-            inc_bal_std.append(None)
-            inc_perm_bal_mean.append(None)
-            inc_perm_bal_std.append(None)
+    with open(os.path.join(results_dir, f"results_{model}.json")) as f:
+        results = json.load(f)
+    blob = torch.load(os.path.join(results_dir, f"activations_{model}.pt"), weights_only=True)
+    return results, blob["ids"], blob["acts"]
+
+
+# ----------------------------- data preparation ------------------------------
+def prepare(results, failure_def):
+    d = {
+        "y": np.array([LOC2I[r["answer"]] for r in results]),
+        "split": np.array([r["split"] for r in results]),
+        "group": np.array([r["traj_key"] for r in results]),
+        "ntr": np.array([r["num_transfers"] for r in results]),
+        "story": [r["story"] for r in results],
+    }
+    if failure_def == "gen":
+        valid = np.array([not r["parse_failed"] for r in results])
+        success = np.array([bool(r["is_correct"]) for r in results]) & valid
     else:
-        inc_acc_mean.append(None)
-        inc_acc_std.append(None)
-        inc_bal_mean.append(None)
-        inc_bal_std.append(None)
-        inc_perm_bal_mean.append(None)
-        inc_perm_bal_std.append(None)
-
-    elapsed = time.time() - t0
-    if layer_idx % 5 == 0:
-        print(f"  layer {layer_idx}/{num_layers} done... ({elapsed:.1f}s)")
-
-print("\nCV used (ALL):", cv_used_all)
-print("CV used (INC):", cv_used_inc)
+        valid = np.ones(len(results), dtype=bool)
+        success = np.array([bool(r["logit_correct"]) for r in results])
+    d["valid"] = valid
+    d["success"] = success
+    d["failure"] = valid & ~success
+    return d
 
 
-def best_layer(vals):
-    arr = np.array([v if v is not None else -np.inf for v in vals], dtype=float)
-    idx = int(np.argmax(arr))
-    return idx, float(arr[idx])
+def shallow_features(story):
+    words = [w for w in re.findall(r"[a-z]+", story.lower()) if w in LOC2I]
+    counts, first, last, lastpos = np.zeros(6), np.zeros(6), np.zeros(6), np.zeros(6)
+    for i, w in enumerate(words):
+        counts[LOC2I[w]] += 1
+        lastpos[LOC2I[w]] = (i + 1) / len(words)
+    if words:
+        first[LOC2I[words[0]]] = 1
+        last[LOC2I[words[-1]]] = 1
+    return np.concatenate([counts, first, last, lastpos, [len(words)]])
 
 
-best_all_layer, best_all_bal = best_layer(all_bal_mean)
-print(
-    f"\nBest probe (ALL) balanced acc: {best_all_bal*100:.1f}% at layer {best_all_layer}"
-)
+def last_mention_pred(story):
+    words = [w for w in re.findall(r"[a-z]+", story.lower()) if w in LOC2I]
+    return LOC2I[words[-1]] if words else 0
 
-if any(v is not None for v in inc_bal_mean):
-    best_inc_layer, best_inc_bal = best_layer(inc_bal_mean)
-    print(
-        f"Best probe (INC) balanced acc: {best_inc_bal*100:.1f}% at layer {best_inc_layer}"
-    )
 
-np.save(f"probe_layers_all_{MODEL_SIZE}.npy", np.array(all_bal_mean, dtype=float))
-np.save(f"probe_layers_inc_{MODEL_SIZE}.npy", np.array([x if x is not None else np.nan for x in inc_bal_mean], dtype=float))
+def fewest_mentions_pred(story):
+    """Strongest text-only shortcut we found on v2 data: the location mentioned the fewest times
+    (ties -> the later one)."""
+    words = [w for w in re.findall(r"[a-z]+", story.lower()) if w in LOC2I]
+    if not words:
+        return 0
+    cnt = {w: words.count(w) for w in set(words)}
+    mn = min(cnt.values())
+    return LOC2I[[w for w in words if cnt[w] == mn][-1]]
 
-summary = {
-    "model": MODEL_SIZE,
-    "model_accuracy": model_accuracy,
-    "chance": chance_bal_acc,
-    "best_all_layer": best_all_layer,
-    "best_all_bal": best_all_bal,
-    "best_inc_layer": (
-        best_inc_layer if any(v is not None for v in inc_bal_mean) else None
-    ),
-    "best_inc_bal": best_inc_bal if any(v is not None for v in inc_bal_mean) else None,
-    "num_layers": num_layers,
-    "n_usable": len(usable),
-    "n_correct": len(correct),
-    "n_incorrect": len(incorrect),
-}
 
-with open(f"probe_summary_{MODEL_SIZE}.json", "w") as f:
-    json.dump(summary, f, indent=2)
+# ----------------------------- evaluation ------------------------------------
+def evaluate(pred, d):
+    """Accuracy (with Wilson CIs) on val and test: all / failures / successes, plus by transfer count."""
+    correct = pred == d["y"]
+    out = {}
+    for sp in ["val", "test"]:
+        m = (d["split"] == sp) & d["valid"]
+        sub = {}
+        for name, mask in [("all", m), ("failures", m & d["failure"]), ("successes", m & d["success"])]:
+            sub[name] = acc_ci(correct[mask])
+        sub["all"]["balanced_acc"] = float(balanced_accuracy_score(d["y"][m], pred[m])) if m.any() else None
+        by_t = {}
+        for t in sorted(set(d["ntr"][m].tolist())):
+            mt = m & (d["ntr"] == t)
+            by_t[int(t)] = {
+                "failures": acc_ci(correct[mt & d["failure"]]),
+                "successes": acc_ci(correct[mt & d["success"]]),
+            }
+        sub["by_transfers"] = by_t
+        out[sp] = sub
+    return out
 
-print(f"Saved probe_layers_all_{MODEL_SIZE}.npy")
-print(f"Saved probe_layers_inc_{MODEL_SIZE}.npy")
-print(f"Saved probe_summary_{MODEL_SIZE}.json")
+
+def paired_tests(pred, d, refs):
+    """Exact one-sided tests on held-out LLM-FAILURE stories.
+    (1) probe accuracy vs the best constant guess;
+    (2) probe vs each text-only reference predictor on the SAME failure stories (exact McNemar):
+        b = probe right & reference wrong, c = probe wrong & reference right.
+    NOTE: there is deliberately no 'probe vs LLM output' test: when the stories are selected because the LLM
+    got them wrong, a probe that is merely at chance already 'beats' the LLM, so that test is uninformative."""
+    correct = pred == d["y"]
+    out = {}
+    for sp in ["val", "test"]:
+        m = (d["split"] == sp) & d["valid"]
+        fail = m & d["failure"]
+        res = {"failures_vs_best_constant_guess": None, "vs_text_only": {}}
+        if fail.sum() > 0:
+            labels = d["y"][fail]
+            maj = float(np.bincount(labels, minlength=6).max() / len(labels))
+            p0 = max(CHANCE, maj)
+            k = int(correct[fail].sum())
+            tst = stats.binomtest(k, int(fail.sum()), p0, alternative="greater")
+            res["failures_vs_best_constant_guess"] = {"k": k, "n": int(fail.sum()), "null_p": p0, "p_value": float(tst.pvalue)}
+            for name, ref in refs.items():
+                rc = ref == d["y"]
+                b = int((correct & ~rc & fail).sum())
+                c = int((~correct & rc & fail).sum())
+                res["vs_text_only"][name] = {
+                    "probe_right_ref_wrong": b, "probe_wrong_ref_right": c,
+                    "p_value_probe_better": float(stats.binomtest(b, b + c, 0.5, alternative="greater").pvalue) if b + c else None,
+                }
+        out[sp] = res
+    return out
+
+
+def quick(pred, d, sp, subset):
+    m = (d["split"] == sp) & d["valid"]
+    if subset == "failures":
+        m = m & d["failure"]
+    if not m.any():
+        return None
+    return float((pred[m] == d["y"][m]).mean())
+
+
+# ----------------------------- main ------------------------------------------
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("model")
+    ap.add_argument("--results_dir", default="outputs")
+    ap.add_argument("--out_dir", default="probe_out")
+    ap.add_argument("--failure_def", choices=["gen", "logit"], default="gen",
+                    help="gen = paper definition (parsed generation wrong); logit = restricted first-token argmax wrong")
+    ap.add_argument("--train_on", choices=["all", "correct", "both"], default="both")
+    ap.add_argument("--cv_folds", type=int, default=4)
+    ap.add_argument("--C", type=float, default=0.1)
+    ap.add_argument("--max_iter", type=int, default=500)
+    ap.add_argument("--layer_stride", type=int, default=1)
+    ap.add_argument("--permute_n", type=int, default=20)
+    ap.add_argument("--seed", type=int, default=0)
+    args = ap.parse_args(argv)
+
+    os.makedirs(args.out_dir, exist_ok=True)
+    results, ids, acts = load_inputs(args.model, args.results_dir)
+    row_of = {i: k for k, i in enumerate(ids)}
+    rows = np.array([row_of[r["id"]] for r in results])
+    d = prepare(results, args.failure_def)
+    N = len(results)
+    n_layers = int(acts.shape[1])
+    layers = sorted(set(range(0, n_layers, args.layer_stride)) | {n_layers - 1})
+
+    print(f"{args.model}: {N} stories, {n_layers} layers (probing {len(layers)}), failure_def={args.failure_def}")
+    for sp in ["train", "val", "test"]:
+        m = (d["split"] == sp) & d["valid"]
+        print(f"  {sp}: n={m.sum()}, failures={(m & d['failure']).sum()}, successes={(m & d['success']).sum()}")
+
+    variants = ["all", "correct"] if args.train_on == "both" else [args.train_on]
+    train_masks = {
+        "all": (d["split"] == "train") & d["valid"],
+        "correct": (d["split"] == "train") & d["success"],
+    }
+    ev = np.where(((d["split"] == "val") | (d["split"] == "test")) & d["valid"])[0]
+
+    state = {}
+    for v in variants:
+        tr = np.where(train_masks[v])[0]
+        folds = list(GroupKFold(n_splits=args.cv_folds).split(tr, d["y"][tr], groups=d["group"][tr]))
+        state[v] = {"tr": tr, "folds": folds, "preds": np.full((n_layers, N), -1, dtype=np.int16),
+                    "cv": [], "train_fit": []}
+
+    t0 = time.time()
+    for li, l in enumerate(layers):
+        X = layer_matrix(acts, l)[rows]
+        for v in variants:
+            s = state[v]
+            tr, ytr = s["tr"], d["y"][s["tr"]]
+            scores = []
+            for a, b in s["folds"]:
+                clf = make_probe(args.C, args.max_iter).fit(X[tr[a]], ytr[a])
+                scores.append(balanced_accuracy_score(ytr[b], clf.predict(X[tr[b]])))
+            s["cv"].append(float(np.mean(scores)))
+            clf = make_probe(args.C, args.max_iter).fit(X[tr], ytr)
+            s["train_fit"].append(float((clf.predict(X[tr]) == ytr).mean()))
+            s["preds"][l, ev] = clf.predict(X[ev])
+        if li % 4 == 0:
+            print(f"  layer {l} ({li + 1}/{len(layers)}) done, {time.time() - t0:.0f}s elapsed", flush=True)
+
+    out = {
+        "model": args.model, "failure_def": args.failure_def, "n_layers": n_layers, "layers_probed": layers,
+        "config": {k: getattr(args, k) for k in ["cv_folds", "C", "max_iter", "layer_stride", "permute_n", "seed"]},
+        "counts": {sp: {"n": int(((d["split"] == sp) & d["valid"]).sum()),
+                        "failures": int(((d["split"] == sp) & d["valid"] & d["failure"]).sum()),
+                        "successes": int(((d["split"] == sp) & d["valid"] & d["success"]).sum())}
+                   for sp in ["train", "val", "test"]},
+        "model_accuracy": {sp: acc_ci(d["success"][(d["split"] == sp) & d["valid"]]) for sp in ["val", "test"]},
+        "runs": {},
+    }
+
+    # baselines that don't look at the LLM at all
+    tr_all = np.where(train_masks["all"])[0]
+    F = np.stack([shallow_features(s) for s in d["story"]])
+    clf = make_probe(1.0, args.max_iter).fit(F[tr_all], d["y"][tr_all])
+    sh_pred = np.full(N, -1, dtype=np.int16)
+    sh_pred[ev] = clf.predict(F[ev])
+    lm_pred = np.array([last_mention_pred(s) for s in d["story"]], dtype=np.int16)
+    fm_pred = np.array([fewest_mentions_pred(s) for s in d["story"]], dtype=np.int16)
+    refs = {"shallow_text_probe": sh_pred, "fewest_mentions_rule": fm_pred}
+    out["baselines"] = {
+        "shallow_text_probe": evaluate(sh_pred, d),
+        "last_mentioned_location_rule": evaluate(lm_pred, d),
+        "fewest_mentions_rule": evaluate(fm_pred, d),
+    }
+
+
+    for v in variants:
+        s = state[v]
+        sel = layers[int(np.argmax(s["cv"]))]
+        preds = s["preds"]
+        curve = {
+            "layers": layers, "cv_balanced_acc": s["cv"], "train_fit_acc": s["train_fit"],
+            **{f"{sp}_{sub}": [quick(preds[l], d, sp, sub) for l in layers]
+               for sp in ["val", "test"] for sub in ["all", "failures"]},
+        }
+        run = {
+            "selected_layer": sel,
+            "selection_rule": "argmax of grouped-CV balanced accuracy inside the train split (val/test never used)",
+            "curve": curve,
+            "selected": evaluate(preds[sel], d),
+            "selected_tests": paired_tests(preds[sel], d, refs),
+            "layer0": evaluate(preds[0], d),
+        }
+
+        # permutation control at the selected layer: train on shuffled labels, test on TRUE labels
+        if args.permute_n > 0:
+            X = layer_matrix(acts, sel)[rows]
+            tr, ytr = s["tr"], d["y"][s["tr"]]
+            rng = np.random.default_rng(args.seed + 1)
+            tmask = (d["split"] == "test") & d["valid"]
+            tfm = tmask & d["failure"]
+            fits, test_all, test_fail = [], [], []
+            for _ in range(args.permute_n):
+                yperm = rng.permutation(ytr)
+                clf = make_probe(args.C, args.max_iter).fit(X[tr], yperm)
+                fits.append(float((clf.predict(X[tr]) == yperm).mean()))
+                p = clf.predict(X[np.where(tmask)[0]])
+                test_all.append(float((p == d["y"][tmask]).mean()))
+                test_fail.append(float((clf.predict(X[np.where(tfm)[0]]) == d["y"][tfm]).mean()) if tfm.any() else None)
+            run["permutation_control"] = {
+                "n": args.permute_n,
+                "train_fit_mean": float(np.mean(fits)),
+                "test_acc_all_mean": float(np.mean(test_all)), "test_acc_all_std": float(np.std(test_all)),
+                "test_acc_failures_mean": float(np.mean([x for x in test_fail if x is not None])) if tfm.any() else None,
+                "real_probe_train_fit": s["train_fit"][layers.index(sel)],
+                "note": "if the shuffled-label probe fits train near-perfectly but is at chance on test, "
+                        "probe capacity is high and only held-out accuracy is meaningful",
+            }
+        out["runs"][v] = run
+
+    path = os.path.join(args.out_dir, f"probe_{args.model}.json")
+    with open(path, "w") as f:
+        json.dump(out, f, indent=2)
+    print(f"\nSaved {path}")
+
+    # short human-readable summary
+    for v in variants:
+        r = out["runs"][v]
+        t = r["selected"]["test"]
+        pt = r["selected_tests"]["test"]
+        print(f"\n[train_on={v}] selected layer {r['selected_layer']} (chosen by grouped CV on train)")
+        print(f"  test all:      {t['all']['acc']:.3f}   model output acc: {out['model_accuracy']['test']['acc']:.3f}")
+        if t["failures"]["n"]:
+            f_ = t["failures"]
+            print(f"  test failures: {f_['acc']:.3f} [{f_['lo']:.3f}, {f_['hi']:.3f}] (n={f_['n']}), "
+                  f"p vs best constant guess = {pt['failures_vs_best_constant_guess']['p_value']:.2g}")
+        print(f"  layer-0 probe on test failures: {r['layer0']['test']['failures']['acc']}")
+    sb = out["baselines"]["shallow_text_probe"]["test"]["failures"]
+    lb = out["baselines"]["last_mentioned_location_rule"]["test"]["failures"]
+    fb = out["baselines"]["fewest_mentions_rule"]["test"]["failures"]
+    print(f"\nText-only baselines on test failures: shallow probe = {sb['acc']}, last-mention rule = {lb['acc']}, "
+          f"fewest-mentions rule = {fb['acc']}")
+
+
+if __name__ == "__main__":
+    main()

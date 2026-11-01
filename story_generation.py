@@ -1,211 +1,296 @@
-import random
-import json
+import hashlib
 import itertools
+import json
+import random
+from collections import Counter
 
-random.seed(67)
+# ----------------------------- config ---------------------------------------
+SEED = 67
+N_PER_CONFIG = 100          # stories per (type, transfers, distractors) cell.
+SPLIT_COUNTS = {"train": 60, "val": 15, "test": 25}   # must sum to N_PER_CONFIG
+assert sum(SPLIT_COUNTS.values()) == N_PER_CONFIG
+
+# trajectory bucket thresholds (percent of trajectory space)
+BUCKET_TRAIN_MAX = 60       # hash % 100 <  60 -> train trajectories
+BUCKET_VAL_MAX = 75         #            < 75 -> val trajectories, else test trajectories
 
 OBJECTS = ["book", "pen", "notebook", "mug", "key"]
 LOCATIONS = ["shelf", "table", "bed", "floor", "desk", "counter"]
-NAMES = [
-    "Diya",
-    "Ali",
-    "Nithin",
-    "Kaviya",
-    "Shreya",
-    "Shrujal",
-    "Arshika",
-    "Yamha",
-    "Manasvini",
-    "Shrimayi",
-    "Lipika",
-    "Soha",
-    "Puneet",
+
+# name pools: A is used by train/val, B is used ONLY by test
+NAMES_A = [
+    "Tom", "Sam", "Amy", "Paul", "Kate",
+    "Adam", "Ruth", "Beth", "Jane", "Joe",
+]
+NAMES_B = [
+    "Mia", "Nina", "Leo", "Dan", "Lily", "Jack",
 ]
 
-DISTRACTOR_SENTENCES = [
-    "{name} likes reading.",
-    "{name} is a chill guy.",
-    "{name} enjoys coffee in the morning.",
-    "{name} has been busy all day.",
-    "{name} forgot to eat lunch.",
-    "{name} is wearing a black shirt.",
-    "{name} smiled and walked away.",
-    "{name} was thinking about dinner.",
+MOVE_TEMPLATES = [
+    "{name} moves the {obj} to the {loc}.",              # 0
+    "{name} places the {obj} on the {loc}.",             # 1
+    "{name} puts the {obj} on the {loc}.",               # 2
+    "{name} sets the {obj} on the {loc}.",               # 3
+    "{name} leaves the {obj} on the {loc}.",             # 4
+    "{name} carries the {obj} over to the {loc}.",       # 5
+    "{name} takes the {obj} and puts it on the {loc}.",  # 6  (held out: test only)
+    "{name} relocates the {obj} to the {loc}.",          # 7  (held out: test only)
 ]
+MOVE_TRAIN_IDS = [0, 1, 2, 3, 4, 5]
+MOVE_TEST_IDS = [6, 7]
+
+TRAP_TEMPLATES = [
+    "{name}'s favorite spot is the {loc}.",              # 0
+    "{name} likes to sit near the {loc}.",               # 1
+    "{name} cleaned the {loc} yesterday.",               # 2
+    "{name} often talks about the {loc}.",               # 3  (held out: test only)
+]
+TRAP_TRAIN_IDS = [0, 1, 2]
+TRAP_TEST_IDS = [3]
+
+FILLER_TEMPLATES = [
+    "{name} likes reading.",                  # 0
+    "{name} is a chill guy.",                 # 1
+    "{name} enjoys coffee in the morning.",   # 2
+    "{name} has been busy all day.",          # 3
+    "{name} forgot to eat lunch.",            # 4
+    "{name} is wearing a black shirt.",       # 5
+    "{name} smiled and walked away.",         # 6
+    "{name} was thinking about dinner.",      # 7
+    "{name} hummed a quiet tune.",            # 8
+    "{name} checked the weather outside.",    # 9
+    "{name} yawned and stretched.",           # 10
+    "{name} answered a phone call.",          # 11
+    "{name} took a short walk.",              # 12 (held out: test only)
+    "{name} waved at a neighbor.",            # 13 (held out)
+    "{name} was in a good mood.",             # 14 (held out)
+    "{name} sneezed twice.",                  # 15 (held out)
+]
+FILLER_TRAIN_IDS = list(range(0, 12))
+FILLER_TEST_IDS = list(range(12, 16))
+
+rng = random.Random(SEED)
 
 
-def move_sentence(name, obj, location):
-    templates = [
-        "{name} moves the {obj} to the {location}.",
-        "{name} places the {obj} on the {location}.",
-        "{name} puts the {obj} on the {location}.",
-    ]
-    return random.choice(templates).format(name=name, obj=obj, location=location)
+# ----------------------------- helpers --------------------------------------
+def bucket_split(traj_key: str) -> str:
+    """Deterministic trajectory -> split assignment (independent of Python's hash seed)."""
+    h = int(hashlib.md5(traj_key.encode()).hexdigest(), 16) % 100
+    if h < BUCKET_TRAIN_MAX:
+        return "train"
+    if h < BUCKET_VAL_MAX:
+        return "val"
+    return "test"
 
 
-def distractor_sentence(name):
-    return random.choice(DISTRACTOR_SENTENCES).format(name=random.choice(NAMES))
+def split_resources(split):
+    if split == "test":
+        return dict(names=NAMES_B, name_pool="B", move_ids=MOVE_TEST_IDS,
+                    trap_ids=TRAP_TEST_IDS, filler_ids=FILLER_TEST_IDS)
+    return dict(names=NAMES_A, name_pool="A", move_ids=MOVE_TRAIN_IDS,
+                trap_ids=TRAP_TRAIN_IDS, filler_ids=FILLER_TRAIN_IDS)
 
 
-def generate_distractor(num_transfers, num_distractors):
-    obj = random.choice(OBJECTS)
-    names = random.sample(NAMES, min(num_transfers + 1, len(NAMES)))
-    locations = random.sample(LOCATIONS, min(num_transfers + 1, len(LOCATIONS)))
- 
-    # build move sentences first
-    move_sentences = []
-    move_sentences.append(move_sentence(names[0], obj, locations[0]))
-    current_location = locations[0]
-    old_locations = [locations[0]]
- 
-    for i in range(1, num_transfers + 1):
-        name = names[i] if i < len(names) else random.choice(NAMES)
-        loc = (
-            locations[i]
-            if i < len(locations)
-            else random.choice([l for l in LOCATIONS if l != current_location])
-        )
-        move_sentences.append(move_sentence(name, obj, loc))
-        old_locations.append(current_location)
-        current_location = loc
- 
-    # build distractor sentences referencing old locations
-    distractors = []
-    for _ in range(num_distractors):
-        if old_locations:
-            old_loc = (
-                random.choice(old_locations[:-1])
-                if len(old_locations) > 1
-                else old_locations[0]
-            )
-            trap_name = random.choice(NAMES)
-            distractors.append(f"{trap_name}'s favorite spot is the {old_loc}.")
- 
-    # interleave distractors randomly into move sequence
-    all_sentences = move_sentences.copy()
-    for d in distractors:
-        pos = random.randint(0, len(all_sentences))
-        all_sentences.insert(pos, d)
- 
-    all_sentences.append(f"Where is the {obj}?")
- 
+def sample_trajectory(num_transfers, split):
+    """Sample (object, ordered distinct locations) whose trajectory hashes into `split`."""
+    for _ in range(10000):
+        obj = rng.choice(OBJECTS)
+        locs = rng.sample(LOCATIONS, num_transfers + 1)
+        key = f"{obj}:{'>'.join(locs)}"
+        if bucket_split(key) == split:
+            return obj, locs, key
+    raise RuntimeError("could not sample a trajectory for split " + split)
+
+
+def old_or_decoy_location(trajectory):
+    """A wrong-but-plausible location to mention. Previously visited locations (any of them,
+    including the one the object just left). With 0 transfers nothing was visited, so use a
+    never-visited decoy location instead (flagged in metadata)."""
+    final = trajectory[-1]
+    old = trajectory[:-1]
+    if old:
+        return rng.choice(old), False
+    return rng.choice([l for l in LOCATIONS if l != final]), True
+
+
+def build_story(story_type, num_transfers, num_distractors, split):
+    res = split_resources(split)
+    obj, traj, traj_key = sample_trajectory(num_transfers, split)
+    final = traj[-1]
+    move_id = rng.choice(res["move_ids"])
+    move_t = MOVE_TEMPLATES[move_id]
+
+    n_names_needed = num_transfers + 1 + (1 if story_type == "red_herring" else 0)
+    names = rng.sample(res["names"], n_names_needed)
+    movers = names[: num_transfers + 1]
+
+    sentences = [move_t.format(name=movers[i], obj=obj, loc=traj[i]) for i in range(num_transfers + 1)]
+
+    inserts = []   # (sentence, kind, meta)
+    if story_type == "distractor":
+        for _ in range(num_distractors):
+            loc, decoy = old_or_decoy_location(traj)
+            tid = rng.choice(res["trap_ids"])
+            sent = TRAP_TEMPLATES[tid].format(name=rng.choice(res["names"]), loc=loc)
+            inserts.append((sent, "trap", {"trap_template_id": tid, "location": loc, "is_decoy": decoy,
+                                           "traj_index": (traj.index(loc) if loc in traj else None)}))
+        num_loc_d, num_rand_d = num_distractors, 0
+    elif story_type == "red_herring":
+        other = rng.choice([o for o in OBJECTS if o != obj])
+        loc, decoy = old_or_decoy_location(traj)
+        sent = move_t.format(name=names[-1], obj=other, loc=loc)
+        inserts.append((sent, "red_herring", {"object": other, "location": loc, "is_decoy": decoy,
+                                              "traj_index": (traj.index(loc) if loc in traj else None)}))
+        for _ in range(num_distractors):
+            fid = rng.choice(res["filler_ids"])
+            sent = FILLER_TEMPLATES[fid].format(name=rng.choice(res["names"]))
+            inserts.append((sent, "filler", {"filler_id": fid}))
+        num_loc_d, num_rand_d = 1, num_distractors
+    else:
+        raise ValueError(story_type)
+
+    # insert at random positions among the move sentences (positions recorded in final text order)
+    seq = [(s, "move", None) for s in sentences]
+    for ins in inserts:
+        pos = rng.randint(0, len(seq))
+        seq.insert(pos, ins)
+
+    question = f"Where is the {obj}?"
+    text = " ".join([s for s, _, _ in seq] + [question])
+
+    inserted_meta = []
+    for idx, (s, kind, meta) in enumerate(seq):
+        if kind != "move":
+            inserted_meta.append({"kind": kind, "sentence_index": idx, "sentence": s, **meta})
+
     return {
-        "type": "distractor",
+        "type": story_type,
         "num_transfers": num_transfers,
-        "num_location_distractors": num_distractors,
-        "num_random_distractors": 0,
-        "story": " ".join(all_sentences),
+        "num_location_distractors": num_loc_d,
+        "num_random_distractors": num_rand_d,
+        "story": text,
         "object": obj,
-        "answer": current_location,
+        "answer": final,
+        # ---- metadata for splits / controls / analysis ----
+        "split": split,
+        "trajectory": traj,
+        "traj_key": traj_key,
+        "name_pool": res["name_pool"],
+        "move_template_id": move_id,
+        "movers": movers,
+        "inserted": inserted_meta,
+        "num_sentences": len(seq) + 1,
     }
 
 
-def generate_red_herring(num_transfers, num_distractors=1):
-    obj = random.choice(OBJECTS)
-    other_obj = random.choice([o for o in OBJECTS if o != obj])
- 
-    names = random.sample(NAMES, min(num_transfers + 2, len(NAMES)))
-    locations = random.sample(LOCATIONS, min(num_transfers + 2, len(LOCATIONS)))
- 
-    # build move sentences for target object
-    move_sentences = []
-    move_sentences.append(move_sentence(names[0], obj, locations[0]))
-    current_location = locations[0]
-    old_locations = [locations[0]]
- 
-    for i in range(1, num_transfers + 1):
-        name = names[i] if i < len(names) else random.choice(NAMES)
-        loc = (
-            locations[i]
-            if i < len(locations)
-            else random.choice([l for l in LOCATIONS if l != current_location])
-        )
-        move_sentences.append(move_sentence(name, obj, loc))
-        old_locations.append(current_location)
-        current_location = loc
- 
-    # red herring: move a different object to an old location
-    red_herring_name = (
-        names[-1] if len(names) > num_transfers + 1 else random.choice(NAMES)
-    )
-    red_herring_loc = (
-        random.choice(old_locations[:-1])
-        if len(old_locations) > 1
-        else old_locations[0]
-    )
-    red_herring = move_sentence(red_herring_name, other_obj, red_herring_loc)
- 
-    # random filler distractors
-    fillers = [distractor_sentence(random.choice(NAMES)) for _ in range(num_distractors)]
- 
-    # interleave red herring and fillers randomly into move sequence
-    all_sentences = move_sentences.copy()
-    for d in [red_herring] + fillers:
-        pos = random.randint(0, len(all_sentences))
-        all_sentences.insert(pos, d)
- 
-    all_sentences.append(f"Where is the {obj}?")
- 
+def build_control(obj, loc):
+    traj_key = f"{obj}:{loc}"
+    split = bucket_split(traj_key)
+    res = split_resources(split)
+    move_id = rng.choice(res["move_ids"])
+    name = rng.choice(res["names"])
+    text = MOVE_TEMPLATES[move_id].format(name=name, obj=obj, loc=loc) + f" Where is the {obj}?"
     return {
-        "type": "red_herring",
-        "num_transfers": num_transfers,
-        "num_location_distractors": 1,
-        "num_random_distractors": num_distractors,
-        "story": " ".join(all_sentences),
-        "object": obj,
-        "answer": current_location,
-    }
-
-CONTROL_STORIES = []
-for obj, loc in itertools.product(OBJECTS, LOCATIONS):
-    name = random.choice(NAMES)
-    CONTROL_STORIES.append({
         "type": "control",
         "num_transfers": 0,
         "num_location_distractors": 0,
         "num_random_distractors": 0,
-        "story": f"{name} puts the {obj} on the {loc}. Where is the {obj}?",
+        "story": text,
         "object": obj,
         "answer": loc,
-    })
+        "split": split,
+        "trajectory": [loc],
+        "traj_key": traj_key,
+        "name_pool": res["name_pool"],
+        "move_template_id": move_id,
+        "movers": [name],
+        "inserted": [],
+        "num_sentences": 2,
+    }
 
 
 def generate_dataset():
-    dataset = []
+    dataset, seen = [], set()
 
-    for num_transfers in [0, 1, 2, 3, 4]:
-        for num_distractors in [0, 1, 2]:
-            for _ in range(33):
-                dataset.append(
-                    generate_distractor(num_transfers, num_distractors=num_distractors)
-                )
+    def add(item):
+        if item["story"] in seen:
+            return False
+        seen.add(item["story"])
+        dataset.append(item)
+        return True
 
-    for num_transfers in [0, 1, 2, 3, 4]:
-        for num_distractors in [0, 1, 2]:
-            for _ in range(33):
-                dataset.append(
-                    generate_red_herring(
-                        num_transfers, num_distractors=num_distractors
-                    )
-                )
+    for obj, loc in itertools.product(OBJECTS, LOCATIONS):
+        while not add(build_control(obj, loc)):
+            pass
 
-    random.shuffle(dataset)
+    for story_type in ["distractor", "red_herring"]:
+        for n in [0, 1, 2, 3, 4]:
+            for d in [0, 1, 2]:
+                for split, count in SPLIT_COUNTS.items():
+                    made, attempts = 0, 0
+                    while made < count:
+                        attempts += 1
+                        if attempts > count * 200:
+                            raise RuntimeError(f"too many duplicates for {story_type} n={n} d={d} {split}")
+                        if add(build_story(story_type, n, d, split)):
+                            made += 1
 
-    dataset = CONTROL_STORIES + dataset
-
+    rng.shuffle(dataset)
     for i, item in enumerate(dataset):
         item["id"] = i
-
     return dataset
 
 
-if __name__ == "__main__":
-    dataset = generate_dataset()
+def check_dataset(dataset):
+    """Leakage / sanity checks. Raises AssertionError on any problem."""
+    # trajectories never shared across splits
+    by_traj = {}
+    for it in dataset:
+        by_traj.setdefault(it["traj_key"], set()).add(it["split"])
+    assert all(len(v) == 1 for v in by_traj.values()), "a trajectory appears in more than one split"
 
-    with open("dataset.json", "w") as f:
-        json.dump(dataset, f, indent=2)
+    names_by_split = {"train": set(), "val": set(), "test": set()}
+    for it in dataset:
+        names_by_split[it["split"]].update(it["movers"])
+    assert not (names_by_split["test"] & (names_by_split["train"] | names_by_split["val"])), "mover names leak"
 
+    for it in dataset:
+        assert it["answer"] == it["trajectory"][-1]
+        assert it["answer"] in LOCATIONS
+        for m in it["inserted"]:
+            if "location" in m:   # traps and red herrings (fillers have no location)
+                assert m["location"] != it["answer"], "trap/red-herring points at the correct answer"
+        if it["split"] == "test":
+            assert it["move_template_id"] in MOVE_TEST_IDS
+        else:
+            assert it["move_template_id"] in MOVE_TRAIN_IDS
+    assert len({it["story"] for it in dataset}) == len(dataset), "duplicate stories"
+
+    # all 6 locations present as labels in every split
+    for sp in ["train", "val", "test"]:
+        labels = {it["answer"] for it in dataset if it["split"] == sp}
+        assert labels == set(LOCATIONS), f"{sp} is missing labels: {set(LOCATIONS) - labels}"
+
+
+def summarize(dataset):
     print(f"Generated {len(dataset)} stories")
-    print(f"Distractor: {sum(1 for d in dataset if d['type'] == 'distractor')}")
-    print(f"Red Herring: {sum(1 for d in dataset if d['type'] == 'red_herring')}")
-    print(f"Control: {sum(1 for d in dataset if d['type'] == 'control')}")
+    print("By type:", dict(Counter(d["type"] for d in dataset)))
+    print("By split:", dict(Counter(d["split"] for d in dataset)))
+    print("By transfers:", dict(sorted(Counter(d["num_transfers"] for d in dataset).items())))
+    for sp in ["train", "val", "test"]:
+        c = Counter(d["answer"] for d in dataset if d["split"] == sp)
+        print(f"  label counts [{sp}]:", dict(sorted(c.items())))
+    # which trajectory position do traps point at (sanity: should now include the most recent old location)
+    for n in [2, 3, 4]:
+        c = Counter(m["traj_index"] for d in dataset if d["type"] == "distractor" and d["num_transfers"] == n
+                    for m in d["inserted"])
+        print(f"  traps at {n} transfers refer to trajectory index:", dict(sorted(c.items())))
+
+
+if __name__ == "__main__":
+    data = generate_dataset()
+    check_dataset(data)
+    with open("dataset.json", "w") as f:
+        json.dump(data, f, indent=2)
+    summarize(data)
+    print("dataset.json written; all leakage checks passed.")
