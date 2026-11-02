@@ -6,9 +6,12 @@ from collections import Counter
 
 # ----------------------------- config ---------------------------------------
 SEED = 67
-N_PER_CONFIG = 100          # stories per (type, transfers, distractors) cell.
+N_PER_CONFIG = 100          # stories per (type, transfers, distractors) cell. v1 used 33.
 SPLIT_COUNTS = {"train": 60, "val": 15, "test": 25}   # must sum to N_PER_CONFIG
 assert sum(SPLIT_COUNTS.values()) == N_PER_CONFIG
+
+TRAP_KIND_WEIGHTS = {"old": 0.5, "final": 0.25, "unvisited": 0.25}
+P_INSERT_AT_END = 0.4
 
 # trajectory bucket thresholds (percent of trajectory space)
 BUCKET_TRAIN_MAX = 60       # hash % 100 <  60 -> train trajectories
@@ -19,11 +22,14 @@ LOCATIONS = ["shelf", "table", "bed", "floor", "desk", "counter"]
 
 # name pools: A is used by train/val, B is used ONLY by test
 NAMES_A = [
-    "Tom", "Sam", "Amy", "Paul", "Kate",
-    "Adam", "Ruth", "Beth", "Jane", "Joe",
+    "Aarav", "Riya", "Neha", "Rahul", "Rohan", "Arjun", "Maya",
+    "Priya", "Karan", "Aisha", "Sam", "Alex", "Nina", "Ryan",
+    "Sara", "Leo", "Aman", "Zoya", "Ishan", "Mia", "Omar"
 ]
+
 NAMES_B = [
-    "Mia", "Nina", "Leo", "Dan", "Lily", "Jack",
+    "Emma", "Liam", "Noah", "Sofia", "Lucas", "Olivia",
+    "Ethan", "Mila", "Daniel", "Grace", "Adam", "Chloe"
 ]
 
 MOVE_TEMPLATES = [
@@ -102,15 +108,17 @@ def sample_trajectory(num_transfers, split):
     raise RuntimeError("could not sample a trajectory for split " + split)
 
 
-def old_or_decoy_location(trajectory):
-    """A wrong-but-plausible location to mention. Previously visited locations (any of them,
-    including the one the object just left). With 0 transfers nothing was visited, so use a
-    never-visited decoy location instead (flagged in metadata)."""
-    final = trajectory[-1]
-    old = trajectory[:-1]
+def pick_trap_location(trajectory):
+    """Location mentioned by a trap / red-herring sentence, and what kind it is:
+    old (visited, not final) | final (the answer; harmless noise) | unvisited (never visited)."""
+    final, old = trajectory[-1], trajectory[:-1]
+    options = {"final": [final], "unvisited": [l for l in LOCATIONS if l not in trajectory]}
     if old:
-        return rng.choice(old), False
-    return rng.choice([l for l in LOCATIONS if l != final]), True
+        options["old"] = old
+    kinds = [k for k in options if options[k]]
+    weights = [TRAP_KIND_WEIGHTS[k] for k in kinds]
+    kind = rng.choices(kinds, weights=weights, k=1)[0]
+    return rng.choice(options[kind]), kind
 
 
 def build_story(story_type, num_transfers, num_distractors, split):
@@ -129,17 +137,17 @@ def build_story(story_type, num_transfers, num_distractors, split):
     inserts = []   # (sentence, kind, meta)
     if story_type == "distractor":
         for _ in range(num_distractors):
-            loc, decoy = old_or_decoy_location(traj)
+            loc, kind = pick_trap_location(traj)
             tid = rng.choice(res["trap_ids"])
             sent = TRAP_TEMPLATES[tid].format(name=rng.choice(res["names"]), loc=loc)
-            inserts.append((sent, "trap", {"trap_template_id": tid, "location": loc, "is_decoy": decoy,
+            inserts.append((sent, "trap", {"trap_template_id": tid, "location": loc, "loc_kind": kind,
                                            "traj_index": (traj.index(loc) if loc in traj else None)}))
         num_loc_d, num_rand_d = num_distractors, 0
     elif story_type == "red_herring":
         other = rng.choice([o for o in OBJECTS if o != obj])
-        loc, decoy = old_or_decoy_location(traj)
+        loc, kind = pick_trap_location(traj)
         sent = move_t.format(name=names[-1], obj=other, loc=loc)
-        inserts.append((sent, "red_herring", {"object": other, "location": loc, "is_decoy": decoy,
+        inserts.append((sent, "red_herring", {"object": other, "location": loc, "loc_kind": kind,
                                               "traj_index": (traj.index(loc) if loc in traj else None)}))
         for _ in range(num_distractors):
             fid = rng.choice(res["filler_ids"])
@@ -152,7 +160,7 @@ def build_story(story_type, num_transfers, num_distractors, split):
     # insert at random positions among the move sentences (positions recorded in final text order)
     seq = [(s, "move", None) for s in sentences]
     for ins in inserts:
-        pos = rng.randint(0, len(seq))
+        pos = len(seq) if rng.random() < P_INSERT_AT_END else rng.randint(0, len(seq))
         seq.insert(pos, ins)
 
     question = f"Where is the {obj}?"
@@ -259,7 +267,8 @@ def check_dataset(dataset):
         assert it["answer"] in LOCATIONS
         for m in it["inserted"]:
             if "location" in m:   # traps and red herrings (fillers have no location)
-                assert m["location"] != it["answer"], "trap/red-herring points at the correct answer"
+                assert (m["location"] == it["answer"]) == (m["loc_kind"] == "final"), "loc_kind mismatch"
+                assert (m["loc_kind"] == "unvisited") == (m["location"] not in it["trajectory"]), "loc_kind mismatch"
         if it["split"] == "test":
             assert it["move_template_id"] in MOVE_TEST_IDS
         else:
@@ -272,6 +281,28 @@ def check_dataset(dataset):
         assert labels == set(LOCATIONS), f"{sp} is missing labels: {set(LOCATIONS) - labels}"
 
 
+def shortcut_audit(dataset, max_allowed=0.80):
+    """Accuracy of text-only rules (no language model). Stories with >=1 trap/herring are what matter."""
+    import re
+    def words(story):
+        return [w for w in re.findall(r"[a-z]+", story.lower()) if w in LOCATIONS]
+    def last_mention(story):
+        return words(story)[-1]
+    def fewest_mentions(story):
+        w = words(story)
+        cnt = {x: w.count(x) for x in set(w)}
+        mn = min(cnt.values())
+        return [x for x in w if cnt[x] == mn][-1]
+    print("Shortcut audit (text-only rules, no LLM) -- stories WITH at least one trap/herring:")
+    worst = 0.0
+    for name, rule in [("last mentioned location", last_mention), ("fewest mentions (ties: last)", fewest_mentions)]:
+        sub = [d for d in dataset if d["inserted"]]
+        a = sum(rule(d["story"]) == d["answer"] for d in sub) / len(sub)
+        worst = max(worst, a)
+        print(f"  {name:<30} accuracy = {a:.3f}   (chance = {1/len(LOCATIONS):.3f}, n={len(sub)})")
+    assert worst <= max_allowed, f"a text-only rule solves {worst:.2f} of trap stories; adjust TRAP_KIND_WEIGHTS / P_INSERT_AT_END"
+
+
 def summarize(dataset):
     print(f"Generated {len(dataset)} stories")
     print("By type:", dict(Counter(d["type"] for d in dataset)))
@@ -280,11 +311,8 @@ def summarize(dataset):
     for sp in ["train", "val", "test"]:
         c = Counter(d["answer"] for d in dataset if d["split"] == sp)
         print(f"  label counts [{sp}]:", dict(sorted(c.items())))
-    # which trajectory position do traps point at (sanity: should now include the most recent old location)
-    for n in [2, 3, 4]:
-        c = Counter(m["traj_index"] for d in dataset if d["type"] == "distractor" and d["num_transfers"] == n
-                    for m in d["inserted"])
-        print(f"  traps at {n} transfers refer to trajectory index:", dict(sorted(c.items())))
+    kinds = Counter(m["loc_kind"] for d in dataset for m in d["inserted"] if "loc_kind" in m)
+    print("trap / red-herring location kinds:", dict(kinds))
 
 
 if __name__ == "__main__":
@@ -293,4 +321,5 @@ if __name__ == "__main__":
     with open("dataset.json", "w") as f:
         json.dump(data, f, indent=2)
     summarize(data)
+    shortcut_audit(data)
     print("dataset.json written; all leakage checks passed.")
