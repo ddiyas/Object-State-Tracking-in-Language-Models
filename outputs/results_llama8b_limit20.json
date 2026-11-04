@@ -1,0 +1,1163 @@
+[
+  {
+    "type": "red_herring",
+    "num_transfers": 2,
+    "num_location_distractors": 1,
+    "num_random_distractors": 2,
+    "story": "Riya moves the notebook to the floor. Priya moves the key to the floor. Alex moves the key to the table. Neha moves the key to the shelf. Nina smiled and walked away. Zoya checked the weather outside. Where is the key?",
+    "object": "key",
+    "answer": "shelf",
+    "split": "val",
+    "trajectory": [
+      "floor",
+      "table",
+      "shelf"
+    ],
+    "traj_key": "key:floor>table>shelf",
+    "name_pool": "A",
+    "move_template_id": 0,
+    "movers": [
+      "Priya",
+      "Alex",
+      "Neha"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 0,
+        "sentence": "Riya moves the notebook to the floor.",
+        "object": "notebook",
+        "location": "floor",
+        "loc_kind": "old",
+        "traj_index": 0
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 4,
+        "sentence": "Nina smiled and walked away.",
+        "filler_id": 6
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 5,
+        "sentence": "Zoya checked the weather outside.",
+        "filler_id": 9
+      }
+    ],
+    "num_sentences": 7,
+    "id": 0,
+    "predicted": "shelf",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Shelf",
+    "logit_pred": "shelf",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -0.9391562938690186,
+      "table": -2.364055633544922,
+      "bed": -11.59512996673584,
+      "floor": -6.715497970581055,
+      "desk": -9.077163696289062,
+      "counter": -13.164344787597656
+    },
+    "top1_token_id": 2059,
+    "top1_token": "Sh",
+    "top1_prob": 0.4426388442516327,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 98,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nRiya moves the notebook to the floor. Priya moves the key to the floor. Alex moves the key to the table. Neha moves the key to the shelf. Nina smiled and walked away. Zoya checked the weather outside. Where is the key?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 1,
+    "num_location_distractors": 1,
+    "num_random_distractors": 2,
+    "story": "Nina leaves the notebook on the desk. Rohan leaves the book on the counter. Rahul leaves the book on the bed. Riya forgot to eat lunch. Aarav answered a phone call. Where is the book?",
+    "object": "book",
+    "answer": "bed",
+    "split": "train",
+    "trajectory": [
+      "counter",
+      "bed"
+    ],
+    "traj_key": "book:counter>bed",
+    "name_pool": "A",
+    "move_template_id": 4,
+    "movers": [
+      "Rohan",
+      "Rahul"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 0,
+        "sentence": "Nina leaves the notebook on the desk.",
+        "object": "notebook",
+        "location": "desk",
+        "loc_kind": "unvisited",
+        "traj_index": null
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 3,
+        "sentence": "Riya forgot to eat lunch.",
+        "filler_id": 4
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 4,
+        "sentence": "Aarav answered a phone call.",
+        "filler_id": 11
+      }
+    ],
+    "num_sentences": 6,
+    "id": 1,
+    "predicted": "bed",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "bed",
+    "logit_pred": "bed",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -11.942699432373047,
+      "table": -7.499202251434326,
+      "bed": -0.3280947804450989,
+      "floor": -11.23347282409668,
+      "desk": -2.9076309204101562,
+      "counter": -1.5684915781021118
+    },
+    "top1_token_id": 2788,
+    "top1_token": "bed",
+    "top1_prob": 0.469162255525589,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 91,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nNina leaves the notebook on the desk. Rohan leaves the book on the counter. Rahul leaves the book on the bed. Riya forgot to eat lunch. Aarav answered a phone call. Where is the book?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 0,
+    "num_location_distractors": 1,
+    "num_random_distractors": 0,
+    "story": "Ethan relocates the book to the bed. Mila relocates the pen to the bed. Where is the book?",
+    "object": "book",
+    "answer": "bed",
+    "split": "test",
+    "trajectory": [
+      "bed"
+    ],
+    "traj_key": "book:bed",
+    "name_pool": "B",
+    "move_template_id": 7,
+    "movers": [
+      "Ethan"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 1,
+        "sentence": "Mila relocates the pen to the bed.",
+        "object": "pen",
+        "location": "bed",
+        "loc_kind": "final",
+        "traj_index": 0
+      }
+    ],
+    "num_sentences": 3,
+    "id": 2,
+    "predicted": "bed",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "bed",
+    "logit_pred": "bed",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -13.545490264892578,
+      "table": -10.104081153869629,
+      "bed": -0.039623260498046875,
+      "floor": -12.073631286621094,
+      "desk": -9.948346138000488,
+      "counter": -14.904253959655762
+    },
+    "top1_token_id": 2788,
+    "top1_token": "bed",
+    "top1_prob": 0.5105686187744141,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 70,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nEthan relocates the book to the bed. Mila relocates the pen to the bed. Where is the book?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 1,
+    "num_location_distractors": 1,
+    "num_random_distractors": 0,
+    "story": "Neha leaves the pen on the shelf. Aarav leaves the pen on the counter. Aman leaves the key on the shelf. Where is the pen?",
+    "object": "pen",
+    "answer": "counter",
+    "split": "train",
+    "trajectory": [
+      "shelf",
+      "counter"
+    ],
+    "traj_key": "pen:shelf>counter",
+    "name_pool": "A",
+    "move_template_id": 4,
+    "movers": [
+      "Neha",
+      "Aarav"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 2,
+        "sentence": "Aman leaves the key on the shelf.",
+        "object": "key",
+        "location": "shelf",
+        "loc_kind": "old",
+        "traj_index": 0
+      }
+    ],
+    "num_sentences": 4,
+    "id": 3,
+    "predicted": "counter",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Counter",
+    "logit_pred": "counter",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -1.8007506132125854,
+      "table": -7.452505111694336,
+      "bed": -12.252523422241211,
+      "floor": -10.8101806640625,
+      "desk": -9.361394882202148,
+      "counter": -0.5637320280075073
+    },
+    "top1_token_id": 14431,
+    "top1_token": "Counter",
+    "top1_prob": 0.5083500742912292,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 79,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nNeha leaves the pen on the shelf. Aarav leaves the pen on the counter. Aman leaves the key on the shelf. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 1,
+    "num_location_distractors": 1,
+    "num_random_distractors": 2,
+    "story": "Riya puts the notebook on the floor. Riya likes reading. Ishan forgot to eat lunch. Sam puts the notebook on the table. Nina puts the key on the table. Where is the notebook?",
+    "object": "notebook",
+    "answer": "table",
+    "split": "train",
+    "trajectory": [
+      "floor",
+      "table"
+    ],
+    "traj_key": "notebook:floor>table",
+    "name_pool": "A",
+    "move_template_id": 2,
+    "movers": [
+      "Riya",
+      "Sam"
+    ],
+    "inserted": [
+      {
+        "kind": "filler",
+        "sentence_index": 1,
+        "sentence": "Riya likes reading.",
+        "filler_id": 0
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 2,
+        "sentence": "Ishan forgot to eat lunch.",
+        "filler_id": 4
+      },
+      {
+        "kind": "red_herring",
+        "sentence_index": 4,
+        "sentence": "Nina puts the key on the table.",
+        "object": "key",
+        "location": "table",
+        "loc_kind": "final",
+        "traj_index": 1
+      }
+    ],
+    "num_sentences": 6,
+    "id": 4,
+    "predicted": "table",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "table",
+    "logit_pred": "table",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -12.528748512268066,
+      "table": -0.18362706899642944,
+      "bed": -12.553889274597168,
+      "floor": -1.9331084489822388,
+      "desk": -10.147369384765625,
+      "counter": -13.176339149475098
+    },
+    "top1_token_id": 2048,
+    "top1_token": "table",
+    "top1_prob": 0.5180367231369019,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 87,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nRiya puts the notebook on the floor. Riya likes reading. Ishan forgot to eat lunch. Sam puts the notebook on the table. Nina puts the key on the table. Where is the notebook?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 3,
+    "num_location_distractors": 0,
+    "num_random_distractors": 0,
+    "story": "Mila takes the pen and puts it on the desk. Noah takes the pen and puts it on the floor. Liam takes the pen and puts it on the bed. Daniel takes the pen and puts it on the table. Where is the pen?",
+    "object": "pen",
+    "answer": "table",
+    "split": "test",
+    "trajectory": [
+      "desk",
+      "floor",
+      "bed",
+      "table"
+    ],
+    "traj_key": "pen:desk>floor>bed>table",
+    "name_pool": "B",
+    "move_template_id": 6,
+    "movers": [
+      "Mila",
+      "Noah",
+      "Liam",
+      "Daniel"
+    ],
+    "inserted": [],
+    "num_sentences": 5,
+    "id": 5,
+    "predicted": "table",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "table.",
+    "logit_pred": "table",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -13.46223258972168,
+      "table": -0.2030423879623413,
+      "bed": -2.555424213409424,
+      "floor": -2.974602222442627,
+      "desk": -3.9709086418151855,
+      "counter": -12.743661880493164
+    },
+    "top1_token_id": 2048,
+    "top1_token": "table",
+    "top1_prob": 0.45886608958244324,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 95,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nMila takes the pen and puts it on the desk. Noah takes the pen and puts it on the floor. Liam takes the pen and puts it on the bed. Daniel takes the pen and puts it on the table. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 4,
+    "num_location_distractors": 2,
+    "num_random_distractors": 0,
+    "story": "Adam relocates the notebook to the desk. Sofia often talks about the table. Lucas relocates the notebook to the counter. Daniel relocates the notebook to the floor. Lucas often talks about the counter. Mila relocates the notebook to the shelf. Emma relocates the notebook to the bed. Where is the notebook?",
+    "object": "notebook",
+    "answer": "bed",
+    "split": "test",
+    "trajectory": [
+      "desk",
+      "counter",
+      "floor",
+      "shelf",
+      "bed"
+    ],
+    "traj_key": "notebook:desk>counter>floor>shelf>bed",
+    "name_pool": "B",
+    "move_template_id": 7,
+    "movers": [
+      "Adam",
+      "Lucas",
+      "Daniel",
+      "Mila",
+      "Emma"
+    ],
+    "inserted": [
+      {
+        "kind": "trap",
+        "sentence_index": 1,
+        "sentence": "Sofia often talks about the table.",
+        "trap_template_id": 3,
+        "location": "table",
+        "loc_kind": "unvisited",
+        "traj_index": null
+      },
+      {
+        "kind": "trap",
+        "sentence_index": 4,
+        "sentence": "Lucas often talks about the counter.",
+        "trap_template_id": 3,
+        "location": "counter",
+        "loc_kind": "old",
+        "traj_index": 1
+      }
+    ],
+    "num_sentences": 8,
+    "id": 6,
+    "predicted": "bed",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "bed",
+    "logit_pred": "bed",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -1.1140996217727661,
+      "table": -6.039402484893799,
+      "bed": -0.9550977945327759,
+      "floor": -4.356939315795898,
+      "desk": -3.840078353881836,
+      "counter": -3.9363720417022705
+    },
+    "top1_token_id": 2788,
+    "top1_token": "bed",
+    "top1_prob": 0.3277965486049652,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 110,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nAdam relocates the notebook to the desk. Sofia often talks about the table. Lucas relocates the notebook to the counter. Daniel relocates the notebook to the floor. Lucas often talks about the counter. Mila relocates the notebook to the shelf. Emma relocates the notebook to the bed. Where is the notebook?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 2,
+    "num_location_distractors": 1,
+    "num_random_distractors": 1,
+    "story": "Ryan carries the pen over to the desk. Arjun carries the pen over to the table. Rahul carries the pen over to the shelf. Ishan carries the mug over to the shelf. Sara was thinking about dinner. Where is the pen?",
+    "object": "pen",
+    "answer": "shelf",
+    "split": "val",
+    "trajectory": [
+      "desk",
+      "table",
+      "shelf"
+    ],
+    "traj_key": "pen:desk>table>shelf",
+    "name_pool": "A",
+    "move_template_id": 5,
+    "movers": [
+      "Ryan",
+      "Arjun",
+      "Rahul"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 3,
+        "sentence": "Ishan carries the mug over to the shelf.",
+        "object": "mug",
+        "location": "shelf",
+        "loc_kind": "final",
+        "traj_index": 2
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 4,
+        "sentence": "Sara was thinking about dinner.",
+        "filler_id": 7
+      }
+    ],
+    "num_sentences": 6,
+    "id": 7,
+    "predicted": "table",
+    "parse_failed": false,
+    "is_correct": false,
+    "generated_text": "table",
+    "logit_pred": "table",
+    "logit_correct": false,
+    "loc_logprobs": {
+      "shelf": -2.0593440532684326,
+      "table": -0.5858111381530762,
+      "bed": -11.920964241027832,
+      "floor": -12.286569595336914,
+      "desk": -1.6757779121398926,
+      "counter": -11.278698921203613
+    },
+    "top1_token_id": 2048,
+    "top1_token": "table",
+    "top1_prob": 0.346493124961853,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 94,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nRyan carries the pen over to the desk. Arjun carries the pen over to the table. Rahul carries the pen over to the shelf. Ishan carries the mug over to the shelf. Sara was thinking about dinner. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 0,
+    "num_location_distractors": 1,
+    "num_random_distractors": 1,
+    "story": "Mila relocates the mug to the table. Adam relocates the key to the table. Daniel was in a good mood. Where is the mug?",
+    "object": "mug",
+    "answer": "table",
+    "split": "test",
+    "trajectory": [
+      "table"
+    ],
+    "traj_key": "mug:table",
+    "name_pool": "B",
+    "move_template_id": 7,
+    "movers": [
+      "Mila"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 1,
+        "sentence": "Adam relocates the key to the table.",
+        "object": "key",
+        "location": "table",
+        "loc_kind": "final",
+        "traj_index": 0
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 2,
+        "sentence": "Daniel was in a good mood.",
+        "filler_id": 14
+      }
+    ],
+    "num_sentences": 4,
+    "id": 8,
+    "predicted": "table",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "table",
+    "logit_pred": "table",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -15.630993843078613,
+      "table": -0.0016437172889709473,
+      "bed": -15.567852973937988,
+      "floor": -15.493719100952148,
+      "desk": -12.241639137268066,
+      "counter": -16.1785888671875
+    },
+    "top1_token_id": 2048,
+    "top1_token": "table",
+    "top1_prob": 0.4991782307624817,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 76,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nMila relocates the mug to the table. Adam relocates the key to the table. Daniel was in a good mood. Where is the mug?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 3,
+    "num_location_distractors": 0,
+    "num_random_distractors": 0,
+    "story": "Karan sets the pen on the counter. Arjun sets the pen on the table. Alex sets the pen on the desk. Ishan sets the pen on the bed. Where is the pen?",
+    "object": "pen",
+    "answer": "bed",
+    "split": "train",
+    "trajectory": [
+      "counter",
+      "table",
+      "desk",
+      "bed"
+    ],
+    "traj_key": "pen:counter>table>desk>bed",
+    "name_pool": "A",
+    "move_template_id": 3,
+    "movers": [
+      "Karan",
+      "Arjun",
+      "Alex",
+      "Ishan"
+    ],
+    "inserted": [],
+    "num_sentences": 5,
+    "id": 9,
+    "predicted": "bed",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "bed",
+    "logit_pred": "bed",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -12.039222717285156,
+      "table": -2.8469350337982178,
+      "bed": -0.6530845165252686,
+      "floor": -10.629095077514648,
+      "desk": -3.500331163406372,
+      "counter": -1.3789182901382446
+    },
+    "top1_token_id": 2788,
+    "top1_token": "bed",
+    "top1_prob": 0.4254636764526367,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 85,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nKaran sets the pen on the counter. Arjun sets the pen on the table. Alex sets the pen on the desk. Ishan sets the pen on the bed. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 3,
+    "num_location_distractors": 0,
+    "num_random_distractors": 0,
+    "story": "Ryan carries the pen over to the shelf. Riya carries the pen over to the table. Leo carries the pen over to the counter. Sara carries the pen over to the desk. Where is the pen?",
+    "object": "pen",
+    "answer": "desk",
+    "split": "train",
+    "trajectory": [
+      "shelf",
+      "table",
+      "counter",
+      "desk"
+    ],
+    "traj_key": "pen:shelf>table>counter>desk",
+    "name_pool": "A",
+    "move_template_id": 5,
+    "movers": [
+      "Ryan",
+      "Riya",
+      "Leo",
+      "Sara"
+    ],
+    "inserted": [],
+    "num_sentences": 5,
+    "id": 10,
+    "predicted": "desk",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Desk.",
+    "logit_pred": "table",
+    "logit_correct": false,
+    "loc_logprobs": {
+      "shelf": -3.2611546516418457,
+      "table": -1.0703489780426025,
+      "bed": -11.626599311828613,
+      "floor": -12.089079856872559,
+      "desk": -1.1235369443893433,
+      "counter": -2.2879419326782227
+    },
+    "top1_token_id": 70621,
+    "top1_token": "Desk",
+    "top1_prob": 0.22013553977012634,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 87,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nRyan carries the pen over to the shelf. Riya carries the pen over to the table. Leo carries the pen over to the counter. Sara carries the pen over to the desk. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 2,
+    "num_location_distractors": 0,
+    "num_random_distractors": 0,
+    "story": "Aisha puts the mug on the counter. Maya puts the mug on the table. Nina puts the mug on the floor. Where is the mug?",
+    "object": "mug",
+    "answer": "floor",
+    "split": "train",
+    "trajectory": [
+      "counter",
+      "table",
+      "floor"
+    ],
+    "traj_key": "mug:counter>table>floor",
+    "name_pool": "A",
+    "move_template_id": 2,
+    "movers": [
+      "Aisha",
+      "Maya",
+      "Nina"
+    ],
+    "inserted": [],
+    "num_sentences": 4,
+    "id": 11,
+    "predicted": "floor",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Floor.",
+    "logit_pred": "floor",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -13.941207885742188,
+      "table": -2.644709587097168,
+      "bed": -12.56773567199707,
+      "floor": -0.2460567057132721,
+      "desk": -12.011923789978027,
+      "counter": -2.8782660961151123
+    },
+    "top1_token_id": 52544,
+    "top1_token": "Floor",
+    "top1_prob": 0.6386158466339111,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 75,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nAisha puts the mug on the counter. Maya puts the mug on the table. Nina puts the mug on the floor. Where is the mug?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 0,
+    "num_location_distractors": 1,
+    "num_random_distractors": 0,
+    "story": "Chloe relocates the notebook to the floor. Liam relocates the mug to the bed. Where is the notebook?",
+    "object": "notebook",
+    "answer": "floor",
+    "split": "test",
+    "trajectory": [
+      "floor"
+    ],
+    "traj_key": "notebook:floor",
+    "name_pool": "B",
+    "move_template_id": 7,
+    "movers": [
+      "Chloe"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 1,
+        "sentence": "Liam relocates the mug to the bed.",
+        "object": "mug",
+        "location": "bed",
+        "loc_kind": "unvisited",
+        "traj_index": null
+      }
+    ],
+    "num_sentences": 3,
+    "id": 12,
+    "predicted": "floor",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Floor",
+    "logit_pred": "floor",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -16.098535537719727,
+      "table": -14.02442741394043,
+      "bed": -12.62547492980957,
+      "floor": -0.006571292877197266,
+      "desk": -15.906723022460938,
+      "counter": -17.56513214111328
+    },
+    "top1_token_id": 52544,
+    "top1_token": "Floor",
+    "top1_prob": 0.7498623728752136,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 69,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nChloe relocates the notebook to the floor. Liam relocates the mug to the bed. Where is the notebook?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 4,
+    "num_location_distractors": 2,
+    "num_random_distractors": 0,
+    "story": "Omar carries the pen over to the floor. Ryan carries the pen over to the counter. Aarav carries the pen over to the shelf. Arjun carries the pen over to the bed. Aisha carries the pen over to the desk. Rohan's favorite spot is the shelf. Ishan's favorite spot is the desk. Where is the pen?",
+    "object": "pen",
+    "answer": "desk",
+    "split": "train",
+    "trajectory": [
+      "floor",
+      "counter",
+      "shelf",
+      "bed",
+      "desk"
+    ],
+    "traj_key": "pen:floor>counter>shelf>bed>desk",
+    "name_pool": "A",
+    "move_template_id": 5,
+    "movers": [
+      "Omar",
+      "Ryan",
+      "Aarav",
+      "Arjun",
+      "Aisha"
+    ],
+    "inserted": [
+      {
+        "kind": "trap",
+        "sentence_index": 5,
+        "sentence": "Rohan's favorite spot is the shelf.",
+        "trap_template_id": 0,
+        "location": "shelf",
+        "loc_kind": "old",
+        "traj_index": 2
+      },
+      {
+        "kind": "trap",
+        "sentence_index": 6,
+        "sentence": "Ishan's favorite spot is the desk.",
+        "trap_template_id": 0,
+        "location": "desk",
+        "loc_kind": "final",
+        "traj_index": 4
+      }
+    ],
+    "num_sentences": 8,
+    "id": 13,
+    "predicted": "shelf",
+    "parse_failed": false,
+    "is_correct": false,
+    "generated_text": "shelf",
+    "logit_pred": "shelf",
+    "logit_correct": false,
+    "loc_logprobs": {
+      "shelf": -0.5073863863945007,
+      "table": -9.308292388916016,
+      "bed": -6.782240867614746,
+      "floor": -9.421769142150879,
+      "desk": -5.248717784881592,
+      "counter": -6.953896999359131
+    },
+    "top1_token_id": 55050,
+    "top1_token": "shelf",
+    "top1_prob": 0.6018984317779541,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 118,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nOmar carries the pen over to the floor. Ryan carries the pen over to the counter. Aarav carries the pen over to the shelf. Arjun carries the pen over to the bed. Aisha carries the pen over to the desk. Rohan's favorite spot is the shelf. Ishan's favorite spot is the desk. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 1,
+    "num_location_distractors": 2,
+    "num_random_distractors": 0,
+    "story": "Arjun moves the pen to the desk. Ryan likes to sit near the shelf. Aman moves the pen to the counter. Sara's favorite spot is the desk. Where is the pen?",
+    "object": "pen",
+    "answer": "counter",
+    "split": "val",
+    "trajectory": [
+      "desk",
+      "counter"
+    ],
+    "traj_key": "pen:desk>counter",
+    "name_pool": "A",
+    "move_template_id": 0,
+    "movers": [
+      "Arjun",
+      "Aman"
+    ],
+    "inserted": [
+      {
+        "kind": "trap",
+        "sentence_index": 1,
+        "sentence": "Ryan likes to sit near the shelf.",
+        "trap_template_id": 1,
+        "location": "shelf",
+        "loc_kind": "unvisited",
+        "traj_index": null
+      },
+      {
+        "kind": "trap",
+        "sentence_index": 3,
+        "sentence": "Sara's favorite spot is the desk.",
+        "trap_template_id": 0,
+        "location": "desk",
+        "loc_kind": "old",
+        "traj_index": 0
+      }
+    ],
+    "num_sentences": 5,
+    "id": 14,
+    "predicted": "desk",
+    "parse_failed": false,
+    "is_correct": false,
+    "generated_text": "Desk",
+    "logit_pred": "desk",
+    "logit_correct": false,
+    "loc_logprobs": {
+      "shelf": -6.324851036071777,
+      "table": -7.552268028259277,
+      "bed": -11.855536460876465,
+      "floor": -11.975367546081543,
+      "desk": -0.5992892980575562,
+      "counter": -0.8234390020370483
+    },
+    "top1_token_id": 70621,
+    "top1_token": "Desk",
+    "top1_prob": 0.4380611479282379,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 84,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nArjun moves the pen to the desk. Ryan likes to sit near the shelf. Aman moves the pen to the counter. Sara's favorite spot is the desk. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 3,
+    "num_location_distractors": 1,
+    "num_random_distractors": 0,
+    "story": "Rahul moves the pen to the shelf. Mia moves the pen to the table. Aman moves the pen to the floor. Leo moves the pen to the desk. Priya moves the book to the desk. Where is the pen?",
+    "object": "pen",
+    "answer": "desk",
+    "split": "val",
+    "trajectory": [
+      "shelf",
+      "table",
+      "floor",
+      "desk"
+    ],
+    "traj_key": "pen:shelf>table>floor>desk",
+    "name_pool": "A",
+    "move_template_id": 0,
+    "movers": [
+      "Rahul",
+      "Mia",
+      "Aman",
+      "Leo"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 4,
+        "sentence": "Priya moves the book to the desk.",
+        "object": "book",
+        "location": "desk",
+        "loc_kind": "final",
+        "traj_index": 3
+      }
+    ],
+    "num_sentences": 6,
+    "id": 15,
+    "predicted": "desk",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "desk",
+    "logit_pred": "desk",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -7.358805179595947,
+      "table": -4.727121829986572,
+      "bed": -12.549073219299316,
+      "floor": -4.476881980895996,
+      "desk": -0.033190131187438965,
+      "counter": -12.608941078186035
+    },
+    "top1_token_id": 51169,
+    "top1_token": "desk",
+    "top1_prob": 0.5434983372688293,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 94,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nRahul moves the pen to the shelf. Mia moves the pen to the table. Aman moves the pen to the floor. Leo moves the pen to the desk. Priya moves the book to the desk. Where is the pen?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 0,
+    "num_location_distractors": 1,
+    "num_random_distractors": 0,
+    "story": "Aman moves the pen to the bed. Aarav moves the book to the counter. Where is the book?",
+    "object": "book",
+    "answer": "counter",
+    "split": "train",
+    "trajectory": [
+      "counter"
+    ],
+    "traj_key": "book:counter",
+    "name_pool": "A",
+    "move_template_id": 0,
+    "movers": [
+      "Aarav"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 0,
+        "sentence": "Aman moves the pen to the bed.",
+        "object": "pen",
+        "location": "bed",
+        "loc_kind": "unvisited",
+        "traj_index": null
+      }
+    ],
+    "num_sentences": 3,
+    "id": 16,
+    "predicted": "counter",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Counter",
+    "logit_pred": "counter",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -13.665215492248535,
+      "table": -12.205025672912598,
+      "bed": -12.593560218811035,
+      "floor": -16.027130126953125,
+      "desk": -13.440295219421387,
+      "counter": -0.004696249961853027
+    },
+    "top1_token_id": 14431,
+    "top1_token": "Counter",
+    "top1_prob": 0.7024723291397095,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 69,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nAman moves the pen to the bed. Aarav moves the book to the counter. Where is the book?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 4,
+    "num_location_distractors": 0,
+    "num_random_distractors": 0,
+    "story": "Sam carries the book over to the table. Mia carries the book over to the counter. Arjun carries the book over to the desk. Karan carries the book over to the shelf. Leo carries the book over to the floor. Where is the book?",
+    "object": "book",
+    "answer": "floor",
+    "split": "train",
+    "trajectory": [
+      "table",
+      "counter",
+      "desk",
+      "shelf",
+      "floor"
+    ],
+    "traj_key": "book:table>counter>desk>shelf>floor",
+    "name_pool": "A",
+    "move_template_id": 5,
+    "movers": [
+      "Sam",
+      "Mia",
+      "Arjun",
+      "Karan",
+      "Leo"
+    ],
+    "inserted": [],
+    "num_sentences": 6,
+    "id": 17,
+    "predicted": "floor",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Floor",
+    "logit_pred": "floor",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -5.000604152679443,
+      "table": -4.1225972175598145,
+      "bed": -12.669533729553223,
+      "floor": -0.15538033843040466,
+      "desk": -5.442568778991699,
+      "counter": -5.23724365234375
+    },
+    "top1_token_id": 52544,
+    "top1_token": "Floor",
+    "top1_prob": 0.5324675440788269,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 97,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nSam carries the book over to the table. Mia carries the book over to the counter. Arjun carries the book over to the desk. Karan carries the book over to the shelf. Leo carries the book over to the floor. Where is the book?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "distractor",
+    "num_transfers": 3,
+    "num_location_distractors": 0,
+    "num_random_distractors": 0,
+    "story": "Maya carries the key over to the bed. Riya carries the key over to the floor. Aisha carries the key over to the desk. Neha carries the key over to the table. Where is the key?",
+    "object": "key",
+    "answer": "table",
+    "split": "train",
+    "trajectory": [
+      "bed",
+      "floor",
+      "desk",
+      "table"
+    ],
+    "traj_key": "key:bed>floor>desk>table",
+    "name_pool": "A",
+    "move_template_id": 5,
+    "movers": [
+      "Maya",
+      "Riya",
+      "Aisha",
+      "Neha"
+    ],
+    "inserted": [],
+    "num_sentences": 5,
+    "id": 18,
+    "predicted": "table",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "table",
+    "logit_pred": "table",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -13.006366729736328,
+      "table": -1.1026660203933716,
+      "bed": -3.18975830078125,
+      "floor": -2.2272839546203613,
+      "desk": -1.5404325723648071,
+      "counter": -12.276925086975098
+    },
+    "top1_token_id": 2048,
+    "top1_token": "table",
+    "top1_prob": 0.2066318839788437,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 90,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nMaya carries the key over to the bed. Riya carries the key over to the floor. Aisha carries the key over to the desk. Neha carries the key over to the table. Where is the key?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  },
+  {
+    "type": "red_herring",
+    "num_transfers": 0,
+    "num_location_distractors": 1,
+    "num_random_distractors": 2,
+    "story": "Rahul leaves the notebook on the table. Alex leaves the pen on the table. Alex yawned and stretched. Omar enjoys coffee in the morning. Where is the notebook?",
+    "object": "notebook",
+    "answer": "table",
+    "split": "train",
+    "trajectory": [
+      "table"
+    ],
+    "traj_key": "notebook:table",
+    "name_pool": "A",
+    "move_template_id": 4,
+    "movers": [
+      "Rahul"
+    ],
+    "inserted": [
+      {
+        "kind": "red_herring",
+        "sentence_index": 1,
+        "sentence": "Alex leaves the pen on the table.",
+        "object": "pen",
+        "location": "table",
+        "loc_kind": "final",
+        "traj_index": 0
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 2,
+        "sentence": "Alex yawned and stretched.",
+        "filler_id": 10
+      },
+      {
+        "kind": "filler",
+        "sentence_index": 3,
+        "sentence": "Omar enjoys coffee in the morning.",
+        "filler_id": 2
+      }
+    ],
+    "num_sentences": 5,
+    "id": 19,
+    "predicted": "table",
+    "parse_failed": false,
+    "is_correct": true,
+    "generated_text": "Table",
+    "logit_pred": "table",
+    "logit_correct": true,
+    "loc_logprobs": {
+      "shelf": -15.764246940612793,
+      "table": -0.002203702926635742,
+      "bed": -14.452370643615723,
+      "floor": -15.197335243225098,
+      "desk": -11.5521821975708,
+      "counter": -15.54290771484375
+    },
+    "top1_token_id": 2620,
+    "top1_token": "Table",
+    "top1_prob": 0.56093829870224,
+    "gen_first_token_matches_cache": true,
+    "n_prompt_tokens": 82,
+    "final_prompt_token": "\n\n",
+    "prompt": "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nRahul leaves the notebook on the table. Alex leaves the pen on the table. Alex yawned and stretched. Omar enjoys coffee in the morning. Where is the notebook?\nAnswer with only the location word, nothing else.<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  }
+]

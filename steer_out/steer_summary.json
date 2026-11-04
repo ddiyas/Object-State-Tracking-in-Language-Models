@@ -1,0 +1,52 @@
+{
+  "llama3b": {
+    "patch": {
+      "layer": 25,
+      "alpha": -1.0,
+      "nf": 297,
+      "kf": 268,
+      "ns": 150,
+      "kd": 1
+    },
+    "patch_wrong": {
+      "layer": 25,
+      "alpha": -1.0,
+      "nf": 237,
+      "kf": 179,
+      "ns": 150,
+      "kd": 141
+    },
+    "oracle": {
+      "layer": 23,
+      "alpha": 4.0,
+      "nf": 297,
+      "kf": 297,
+      "ns": 150,
+      "kd": 0
+    },
+    "wrong": {
+      "layer": 23,
+      "alpha": 4.0,
+      "nf": 237,
+      "kf": 217,
+      "ns": 150,
+      "kd": 129
+    },
+    "probe": {
+      "layer": 23,
+      "alpha": 4.0,
+      "nf": 297,
+      "kf": 207,
+      "ns": 150,
+      "kd": 17
+    },
+    "random": {
+      "layer": 20,
+      "alpha": 4.0,
+      "nf": 297,
+      "kf": 48,
+      "ns": 150,
+      "kd": 7
+    }
+  }
+}

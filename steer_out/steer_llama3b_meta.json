@@ -1,0 +1,29 @@
+{
+  "model": "llama3b",
+  "layers": [
+    7,
+    10,
+    12,
+    15,
+    17,
+    20,
+    23,
+    25
+  ],
+  "alphas": [
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0
+  ],
+  "n_random": 1,
+  "vec_from": "all",
+  "eval_splits": [
+    "val",
+    "test"
+  ],
+  "max_success": 150,
+  "n_eval_stories": 840,
+  "seed": 0
+}

@@ -60,7 +60,7 @@ def main():
         print("\n" + "=" * 146)
         print(f"{title}  |  split={sp}  |  layer chosen by grouped CV on train")
         print("=" * 146)
-        print(f"{'Model':<11}{'layer':>6}{'model acc':>20}{'probe all':>20}{'probe FAIL':>20}{'p(fail>null)':>14}"
+        print(f"{'Model':<11}{'layer':>6}{'model acc':>20}{'probe all':>20}{'probe FAIL':>20}{'probe SUCC':>20}{'p(fail>null)':>14}"
               f"{'L0 fail':>9}{'shallow':>9}{'last-ment':>10}{'fewest':>8}")
         print("-" * 146)
         for name, d in data.items():
@@ -103,7 +103,6 @@ def main():
                           f"(real probe train fit = {p['real_probe_train_fit']:.2f}), "
                           f"test acc = {p['test_acc_all_mean']:.2f} +/- {p['test_acc_all_std']:.2f}")
 
-    # ------------------------------------------------------------------ plots
     v0 = "all" if "all" in variants else variants[0]
 
     # 1. layer curves on held-out failure stories
@@ -176,13 +175,21 @@ def main():
                 ax.errorbar([p[0] for p in pts], [p[1]["acc"] for p in pts],
                             yerr=[[max(0.0, p[1]["acc"] - p[1]["lo"]) for p in pts], [max(0.0, p[1]["hi"] - p[1]["acc"]) for p in pts]],
                             marker="o", ms=4, capsize=2, color=col, label=f"probe on LLM {kind}")
+        base = data[name]["baselines"]
+        for key, col, lab in [("shallow_text_probe", "gray", "shallow text probe, failures"),
+                              ("fewest_mentions_rule", "darkorange", "fewest-mentions rule, failures")]:
+            bt_b = base[key][sp]["by_transfers"]
+            pts = [(t, bt_b[str(t)]["failures"]) for t in ts if str(t) in bt_b and bt_b[str(t)]["failures"]["n"] > 0]
+            if pts:
+                ax.plot([q[0] for q in pts], [q[1]["acc"] for q in pts], ls="--", marker="s", ms=3,
+                        color=col, alpha=0.85, label=lab)
         ax.axhline(CHANCE, color="gray", ls=":")
         ax.set_title(name)
         ax.set_xlabel("transfers")
         ax.set_ylim(0, 1.05)
         ax.grid(alpha=0.3)
     axes.flat[0].set_ylabel("probe accuracy")
-    axes.flat[0].legend(fontsize=7)
+    axes.flat[0].legend(fontsize=6)
     for ax in list(axes.flat)[n:]:
         ax.axis("off")
     fig.suptitle(f"Probe accuracy by transfer count: stories the LLM got wrong vs right ({sp})", fontsize=12)
