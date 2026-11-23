@@ -1,0 +1,29 @@
+{
+  "model": "gemma9b",
+  "layers": [
+    10,
+    14,
+    18,
+    22,
+    26,
+    30,
+    34,
+    38
+  ],
+  "alphas": [
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0
+  ],
+  "n_random": 1,
+  "vec_from": "all",
+  "eval_splits": [
+    "val",
+    "test"
+  ],
+  "max_success": 150,
+  "n_eval_stories": 560,
+  "seed": 0
+}
