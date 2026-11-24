@@ -226,6 +226,7 @@ def main():
         fig, axes = plt.subplots(rows, cols, figsize=(max(8.0, 5.2 * cols), 3.8 * rows + 1.5), sharey=True, squeeze=False)
         for ax, (name, D) in zip(axes.flat, models.items()):
             A = analyses[name]
+            drawn = False
             for cond in CONDS:
                 sel = A["selected"].get(cond)
                 if sel is None:
@@ -246,10 +247,14 @@ def main():
                             lo, hi = wilson(s["kf"], s["nf"])
                             pts.append((t, s["kf"] / s["nf"], lo, hi))
                 if pts:
+                    drawn = True
                     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
                     ax.errorbar(xs, ys, yerr=[[max(0, p[1] - p[2]) for p in pts], [max(0, p[3] - p[1]) for p in pts]],
                                 marker="o", ms=4, capsize=2, color=COLORS[cond], label=DESC[cond])
             ax.set_title(name + ("  (alpha fixed at each condition's val-selected value)" if kind == "layer" else "  (val-selected layer/alpha)"), fontsize=9)
+            if not drawn:
+                ax.text(0.5, 0.5, "no data: no failures in val/test,\nor the run did not finish", ha="center", va="center",
+                        transform=ax.transAxes, fontsize=9)
             ax.set_xlabel("layer" if kind == "layer" else "transfers")
             ax.set_ylim(0, 1.05)
             ax.grid(alpha=0.3)
@@ -260,6 +265,40 @@ def main():
         fig.legend(handles, labels, loc="lower center", ncol=1, fontsize=8, frameon=False)
         plt.tight_layout(rect=(0, 1.5 / (3.8 * rows + 1.5), 1, 1))
         plt.savefig(os.path.join(args.plots_dir, fig_name), dpi=150)
+
+    for tc, wc, fname, title in [("oracle", "wrong", "steer_specificity_steering.png", "STEERING: true target vs wrong target"),
+                                 ("patch", "patch_wrong", "steer_specificity_patching.png", "PATCHING: true donor vs wrong-answer donor")]:
+        fig, axes = plt.subplots(rows, cols, figsize=(max(8.0, 4.4 * cols), 3.8 * rows + 1.0), sharey=True, squeeze=False)
+        for ax, (name, D) in zip(axes.flat, models.items()):
+            cfg = best_gap_config(analyses[name], tc, wc)
+            drawn = False
+            if cfg is not None:
+                l_, a_ = cfg
+                for cond, lab in [(tc, "true"), (wc, "wrong")]:
+                    bt = by_transfers(D, cond, l_, a_)
+                    pts = [(t, st["kf"] / st["nf"], *wilson(st["kf"], st["nf"])) for t, st in bt.items() if st["nf"] and t >= 1]
+                    if pts:
+                        drawn = True
+                        ax.errorbar([q[0] for q in pts], [q[1] for q in pts],
+                                    yerr=[[max(0, q[1] - q[2]) for q in pts], [max(0, q[3] - q[1]) for q in pts]],
+                                    marker="o", ms=4, capsize=2, color=COLORS[cond], label=lab + (" target" if tc == "oracle" else " donor"))
+                ax.set_title(f"{name}  (layer {l_}" + (f", alpha {a_:g}" if a_ >= 0 else "") + ")", fontsize=9)
+            else:
+                ax.set_title(name, fontsize=9)
+            if not drawn:
+                ax.text(0.5, 0.5, "no data: no failures in val/test,\nor the run did not finish", ha="center", va="center",
+                        transform=ax.transAxes, fontsize=9)
+            ax.set_xticks([1, 2, 3, 4])
+            ax.set_xlabel("transfers")
+            ax.set_ylim(0, 1.05)
+            ax.grid(alpha=0.3)
+        axes.flat[0].set_ylabel("flip rate on LLM failures (test)")
+        axes.flat[0].legend(fontsize=8)
+        for ax in list(axes.flat)[n:]:
+            ax.axis("off")
+        fig.suptitle(title + "  (layer/strength = largest true-minus-wrong gap on val)", fontsize=11)
+        plt.tight_layout(rect=(0, 0, 1, 0.96))
+        plt.savefig(os.path.join(args.plots_dir, fname), dpi=150)
 
     with open(os.path.join(args.in_dir, "steer_summary.json"), "w") as f:
         json.dump(summary, f, indent=2)

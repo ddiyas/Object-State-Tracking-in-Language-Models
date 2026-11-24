@@ -1,4 +1,104 @@
 {
+  "gemma2b": {
+    "patch": {
+      "layer": 23,
+      "alpha": -1.0,
+      "nf": 188,
+      "kf": 185,
+      "ns": 150,
+      "kd": 2
+    },
+    "patch_wrong": {
+      "layer": 23,
+      "alpha": -1.0,
+      "nf": 153,
+      "kf": 141,
+      "ns": 150,
+      "kd": 147
+    },
+    "oracle": {
+      "layer": 21,
+      "alpha": 4.0,
+      "nf": 188,
+      "kf": 188,
+      "ns": 150,
+      "kd": 0
+    },
+    "wrong": {
+      "layer": 23,
+      "alpha": 4.0,
+      "nf": 153,
+      "kf": 153,
+      "ns": 150,
+      "kd": 150
+    },
+    "probe": {
+      "layer": 21,
+      "alpha": 4.0,
+      "nf": 188,
+      "kf": 112,
+      "ns": 150,
+      "kd": 17
+    },
+    "random": {
+      "layer": 23,
+      "alpha": 4.0,
+      "nf": 188,
+      "kf": 23,
+      "ns": 150,
+      "kd": 12
+    }
+  },
+  "gemma9b": {
+    "patch": {
+      "layer": 38,
+      "alpha": -1.0,
+      "nf": 49,
+      "kf": 46,
+      "ns": 150,
+      "kd": 0
+    },
+    "patch_wrong": {
+      "layer": 38,
+      "alpha": -1.0,
+      "nf": 44,
+      "kf": 35,
+      "ns": 150,
+      "kd": 141
+    },
+    "oracle": {
+      "layer": 34,
+      "alpha": 4.0,
+      "nf": 49,
+      "kf": 49,
+      "ns": 150,
+      "kd": 0
+    },
+    "wrong": {
+      "layer": 34,
+      "alpha": 4.0,
+      "nf": 44,
+      "kf": 44,
+      "ns": 150,
+      "kd": 147
+    },
+    "probe": {
+      "layer": 34,
+      "alpha": 4.0,
+      "nf": 49,
+      "kf": 28,
+      "ns": 150,
+      "kd": 11
+    },
+    "random": {
+      "layer": 34,
+      "alpha": 4.0,
+      "nf": 49,
+      "kf": 2,
+      "ns": 150,
+      "kd": 0
+    }
+  },
   "llama3b": {
     "patch": {
       "layer": 25,
@@ -47,6 +147,206 @@
       "kf": 48,
       "ns": 150,
       "kd": 7
+    }
+  },
+  "llama8b": {
+    "patch": {
+      "layer": 29,
+      "alpha": -1.0,
+      "nf": 81,
+      "kf": 76,
+      "ns": 150,
+      "kd": 1
+    },
+    "patch_wrong": {
+      "layer": 29,
+      "alpha": -1.0,
+      "nf": 66,
+      "kf": 57,
+      "ns": 149,
+      "kd": 141
+    },
+    "oracle": {
+      "layer": 23,
+      "alpha": 4.0,
+      "nf": 81,
+      "kf": 81,
+      "ns": 150,
+      "kd": 0
+    },
+    "wrong": {
+      "layer": 26,
+      "alpha": 4.0,
+      "nf": 66,
+      "kf": 62,
+      "ns": 149,
+      "kd": 144
+    },
+    "probe": {
+      "layer": 23,
+      "alpha": 4.0,
+      "nf": 81,
+      "kf": 57,
+      "ns": 150,
+      "kd": 13
+    },
+    "random": {
+      "layer": 29,
+      "alpha": 4.0,
+      "nf": 81,
+      "kf": 29,
+      "ns": 150,
+      "kd": 12
+    }
+  },
+  "mistral7b": {
+    "patch": {
+      "layer": 29,
+      "alpha": -1.0,
+      "nf": 190,
+      "kf": 189,
+      "ns": 150,
+      "kd": 0
+    },
+    "patch_wrong": {
+      "layer": 29,
+      "alpha": -1.0,
+      "nf": 156,
+      "kf": 149,
+      "ns": 150,
+      "kd": 149
+    },
+    "oracle": {
+      "layer": 26,
+      "alpha": 4.0,
+      "nf": 190,
+      "kf": 190,
+      "ns": 150,
+      "kd": 0
+    },
+    "wrong": {
+      "layer": 26,
+      "alpha": 4.0,
+      "nf": 156,
+      "kf": 155,
+      "ns": 150,
+      "kd": 145
+    },
+    "probe": {
+      "layer": 26,
+      "alpha": 4.0,
+      "nf": 190,
+      "kf": 122,
+      "ns": 150,
+      "kd": 6
+    },
+    "random": {
+      "layer": 17,
+      "alpha": 4.0,
+      "nf": 190,
+      "kf": 6,
+      "ns": 150,
+      "kd": 1
+    }
+  },
+  "phi4": {
+    "patch": {
+      "layer": 29,
+      "alpha": -1.0,
+      "nf": 306,
+      "kf": 298,
+      "ns": 150,
+      "kd": 1
+    },
+    "patch_wrong": {
+      "layer": 29,
+      "alpha": -1.0,
+      "nf": 227,
+      "kf": 224,
+      "ns": 149,
+      "kd": 148
+    },
+    "oracle": {
+      "layer": 26,
+      "alpha": 4.0,
+      "nf": 306,
+      "kf": 306,
+      "ns": 150,
+      "kd": 0
+    },
+    "wrong": {
+      "layer": 26,
+      "alpha": 4.0,
+      "nf": 227,
+      "kf": 227,
+      "ns": 149,
+      "kd": 149
+    },
+    "probe": {
+      "layer": 26,
+      "alpha": 2.0,
+      "nf": 306,
+      "kf": 238,
+      "ns": 150,
+      "kd": 9
+    },
+    "random": {
+      "layer": 26,
+      "alpha": 4.0,
+      "nf": 306,
+      "kf": 36,
+      "ns": 150,
+      "kd": 17
+    }
+  },
+  "qwen3b": {
+    "patch": {
+      "layer": 32,
+      "alpha": -1.0,
+      "nf": 246,
+      "kf": 232,
+      "ns": 150,
+      "kd": 2
+    },
+    "patch_wrong": {
+      "layer": 32,
+      "alpha": -1.0,
+      "nf": 205,
+      "kf": 152,
+      "ns": 150,
+      "kd": 133
+    },
+    "oracle": {
+      "layer": 32,
+      "alpha": 4.0,
+      "nf": 246,
+      "kf": 246,
+      "ns": 150,
+      "kd": 0
+    },
+    "wrong": {
+      "layer": 32,
+      "alpha": 4.0,
+      "nf": 205,
+      "kf": 205,
+      "ns": 150,
+      "kd": 150
+    },
+    "probe": {
+      "layer": 32,
+      "alpha": 2.0,
+      "nf": 246,
+      "kf": 167,
+      "ns": 150,
+      "kd": 14
+    },
+    "random": {
+      "layer": 32,
+      "alpha": 4.0,
+      "nf": 246,
+      "kf": 20,
+      "ns": 150,
+      "kd": 13
     }
   }
 }
