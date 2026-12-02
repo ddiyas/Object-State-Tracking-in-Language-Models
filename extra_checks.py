@@ -26,7 +26,7 @@ for i, path in enumerate(sorted(glob.glob(os.path.join(args.results_dir, "result
         if sub:
             k, n = sum(r["is_correct"] for r in sub), len(sub)
             l, h = wilson(k, n)
-            xs.append(t); ys.append(k / n); lo.append(k / n - l); hi.append(h - k / n)
+            xs.append(t); ys.append(k / n); lo.append(max(0.0, k / n - l)); hi.append(max(0.0, h - k / n))
     ax.errorbar(xs, ys, yerr=[lo, hi], marker="o", ms=4, capsize=2, color=plt.get_cmap("tab10")(i), label=name)
     for grp, want in [("failures", False), ("successes", True)]:
         cells = []
