@@ -121,6 +121,43 @@ def best_gap_config(A, true_cond, wrong_cond):
     return best
 
 
+def gap_trend(D, A, tc, wc, n_boot=2000, seed=0):
+    """Does the true-minus-wrong gap shrink with chain length?  (gap at 1-2 moves) - (gap at 3-4 moves), with a
+    bootstrap CI over stories, on TEST failures at the layer/strength chosen on VAL.  Paired: the same story is
+    scored under the true and the wrong condition."""
+    cfg = best_gap_config(A, tc, wc)
+    if cfg is None:
+        return None
+    layer, alpha = cfg
+    base = (D["split"] == "test") & (D["base_correct"] == 0) & (D["layer"] == layer) & (D["alpha"] == alpha) & D["keep"]
+
+    def per_id(cond):
+        m = base & (D["cond"] == cond)
+        return {int(i): (int(f), int(t)) for i, f, t in zip(D["id"][m], D["flip"][m], D["ntr"][m])}
+
+    T, W = per_id(tc), per_id(wc)
+    common = [i for i in sorted(set(T) & set(W)) if T[i][1] >= 1]
+    if len(common) < 20:
+        return None
+    gap = np.array([T[i][0] - W[i][0] for i in common], float)
+    ntr = np.array([T[i][1] for i in common])
+    short, long_ = ntr <= 2, ntr >= 3
+    if short.sum() < 5 or long_.sum() < 5:
+        return None
+    est = float(gap[short].mean() - gap[long_].mean())
+    rng = np.random.default_rng(seed)
+    vals = []
+    for _ in range(n_boot):
+        ix = rng.integers(0, len(gap), len(gap))
+        g, sh, lg = gap[ix], short[ix], long_[ix]
+        if sh.sum() and lg.sum():
+            vals.append(g[sh].mean() - g[lg].mean())
+    lo, hi = np.percentile(vals, [2.5, 97.5])
+    return {"layer": layer, "alpha": alpha, "n": len(common), "n_short": int(short.sum()), "n_long": int(long_.sum()),
+            "gap_short": float(gap[short].mean()), "gap_long": float(gap[long_].mean()),
+            "est": est, "lo": float(lo), "hi": float(hi)}
+
+
 def by_transfers(D, cond, layer, alpha, sp="test"):
     m = (D["split"] == sp) & (D["cond"] == cond) & (D["layer"] == layer) & (D["alpha"] == alpha)
     res = {}
@@ -209,6 +246,15 @@ def main():
                 if st["nf"] and sw and sw["nf"]:
                     gap = st["kf"] / st["nf"] - sw["kf"] / sw["nf"]
                     print(f"  {t:>9}{fmt_rate(st['kf'], st['nf']):>22}{fmt_rate(sw['kf'], sw['nf']):>22}{gap:>+8.2f}")
+        for tc, wc, label in [("patch", "patch_wrong", "PATCHING"), ("oracle", "wrong", "STEERING")]:
+            r = gap_trend(D, A, tc, wc)
+            summary[name][f"trend_{tc}"] = r
+            if r:
+                print(f"\nTREND TEST, {label}: gap at 1-2 moves ({r['gap_short']:.2f}, n={r['n_short']}) minus gap at 3-4 moves "
+                      f"({r['gap_long']:.2f}, n={r['n_long']}) = {r['est']:+.2f}  95% CI [{r['lo']:+.2f}, {r['hi']:+.2f}]")
+                print("  (CI entirely above 0 = the true-vs-wrong gap really does shrink as chains get longer)")
+            else:
+                print(f"\nTREND TEST, {label}: not enough failures to test")
         print("\n(Wrong-target rows exclude stories where the randomly chosen wrong location equals the answer the model already gave.)")
         print("\nHow to read: if steering/patching toward a WRONG target works about as well as toward the true one, the edit")
         print("just writes whatever location you choose into the output; it says nothing about what the model had stored.")
@@ -299,6 +345,36 @@ def main():
         fig.suptitle(title + "  (layer/strength = largest true-minus-wrong gap on val)", fontsize=11)
         plt.tight_layout(rect=(0, 0, 1, 0.96))
         plt.savefig(os.path.join(args.plots_dir, fname), dpi=150)
+
+    # compact summary figure for the paper: true-minus-wrong gap by number of moves, one line per model
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.7), sharey=True)
+    gaps = {}
+    for ax, (tc, wc, ttl) in zip(axes, [("patch", "patch_wrong", "Patching: true donor minus wrong donor"),
+                                       ("oracle", "wrong", "Steering: true target minus wrong target")]):
+        for i, (name, D) in enumerate(models.items()):
+            cfg = best_gap_config(analyses[name], tc, wc)
+            if cfg is None:
+                continue
+            l_, a_ = cfg
+            bt_t, bt_w = by_transfers(D, tc, l_, a_), by_transfers(D, wc, l_, a_)
+            pts = [(t, bt_t[t]["kf"] / bt_t[t]["nf"] - bt_w[t]["kf"] / bt_w[t]["nf"])
+                   for t in sorted(bt_t) if t >= 1 and bt_t[t]["nf"] >= 5 and t in bt_w and bt_w[t]["nf"] >= 5]
+            if pts:
+                gaps.setdefault(tc, {})[name] = {int(t): round(float(g), 3) for t, g in pts}
+                ax.plot([q[0] for q in pts], [q[1] for q in pts], marker="o", ms=4, color=plt.get_cmap("tab10")(i), label=name)
+        ax.axhline(0, color="gray", ls=":")
+        ax.set_title(ttl, fontsize=10)
+        ax.set_xlabel("number of moves")
+        ax.set_xticks([1, 2, 3, 4])
+        ax.set_ylim(-0.2, 1.05)
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("flip rate gap on LLM failures (test)")
+    axes[1].legend(fontsize=7, ncol=2, loc="upper right")
+    plt.tight_layout()
+    plt.savefig(os.path.join(args.plots_dir, "steer_gap_summary.png"), dpi=170)
+    print("\nGap (true minus wrong) by number of moves, at each model's val-selected config:")
+    for tc, d_ in gaps.items():
+        print(f"  {tc}: " + "; ".join(f"{m}: " + ", ".join(f"{t}:{g:+.2f}" for t, g in v.items()) for m, v in d_.items()))
 
     with open(os.path.join(args.in_dir, "steer_summary.json"), "w") as f:
         json.dump(summary, f, indent=2)

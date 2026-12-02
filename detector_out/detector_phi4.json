@@ -221,11 +221,27 @@
         "fixed": 0.7352941176470589,
         "broken": 0.02
       },
+      "probe's answer on every story (no steering)": {
+        "flag_rate": 1.0,
+        "accuracy": 0.8810303830911492,
+        "lo": 0.8484230554487578,
+        "hi": 0.9089924632927252,
+        "fixed": 0.7941176470588235,
+        "broken": 0.06
+      },
+      "probe's answer only when MLP detector flags (no steering)": {
+        "flag_rate": 0.7166886833993836,
+        "accuracy": 0.8757463672391017,
+        "lo": 0.8452815012276582,
+        "hi": 0.9049320392171698,
+        "fixed": 0.7810457516339869,
+        "broken": 0.06
+      },
       "random gate, same flag rate as mlp (0.79)": {
         "flag_rate": 0.7921444297666226,
         "accuracy": 0.8165058732033966,
-        "lo": 0.7896592914410638,
-        "hi": 0.8419561773329741,
+        "lo": 0.7884962922978577,
+        "hi": 0.8429686733060621,
         "fixed": 0.6161123342629287,
         "broken": 0.04752866578599736
       }
